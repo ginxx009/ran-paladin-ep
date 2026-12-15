@@ -7,10 +7,10 @@ Minimal Express BFF + static landing for **Render** free tier.
 1. Create a Render Web Service from this folder (`ep-website/`).
 2. Build: `npm install` — Start: `npm start`
 3. Set env:
-   - `GAME_API_BASE` — Paladin game-api HTTPS base (no trailing slash)
-   - `RAN_KEY_ID` / `RAN_KEY_SECRET` — HMAC key for that API
+   - `LAUNCHER_API_BASE` — Paladin launcher API (`http://13.140.71.91:3080`) for `/api/launcher/register` + `/verify`
+   - optional `GAME_API_BASE` / `RAN_KEY_ID` / `RAN_KEY_SECRET` — HMAC game-api for EP packages/orders
    - optional `PUBLIC_SITE_NAME`
-4. Point launcher `kApiHost` / `kSite` at the Render URL (already set to `ran-paladin-ep.onrender.com` placeholder).
+4. Launcher `kApiHost` / `kSite` is `ran-paladin-ep.onrender.com` (HTTPS). Registration is **not** game `:5101` and must not use Catalyst.
 
 ## Local
 

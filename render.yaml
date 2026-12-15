@@ -12,3 +12,5 @@ services:
         value: "20"
       - key: PUBLIC_SITE_NAME
         value: RAN Online Paladin
+      - key: LAUNCHER_API_BASE
+        value: "http://13.140.71.91:3080"

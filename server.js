@@ -1,13 +1,15 @@
 /**
- * RAN Online Paladin — minimal EP site BFF for Render.
+ * RAN Online Paladin — EP site BFF for Render + launcher auth proxy.
  *
  * Env:
  *   PORT                 — Render sets this
- *   GAME_API_BASE        — e.g. https://YOUR_PALADIN_API_HOST (HMAC game-api)
+ *   LAUNCHER_API_BASE    — Paladin launcher API, e.g. http://13.140.71.91:3080
+ *   GAME_API_BASE        — optional HMAC game-api for EP packages/orders
  *   RAN_KEY_ID / RAN_KEY_SECRET — HMAC credentials for game-api
  *   PUBLIC_SITE_NAME     — display name (default RAN Online Paladin)
  *
- * Until GAME_API_BASE is set, /api/* returns 503 and the HTML page still serves.
+ * Launcher (GameLauncher.exe) calls HTTPS /api/launcher/* on this host.
+ * Those routes proxy to LAUNCHER_API_BASE on the Paladin Contabo box.
  */
 const express = require("express");
 const crypto = require("crypto");
@@ -17,6 +19,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const SITE = process.env.PUBLIC_SITE_NAME || "RAN Online Paladin";
 const API_BASE = (process.env.GAME_API_BASE || "").replace(/\/$/, "");
+const LAUNCHER_BASE = (process.env.LAUNCHER_API_BASE || "").replace(/\/$/, "");
 const KEY_ID = process.env.RAN_KEY_ID || "";
 const KEY_SECRET = process.env.RAN_KEY_SECRET || "";
 
@@ -65,12 +68,71 @@ async function gameApi(method, apiPath, bodyObj) {
   return json;
 }
 
+async function launcherProxy(method, apiPath, bodyObj) {
+  if (!LAUNCHER_BASE) {
+    const err = new Error("LAUNCHER_API_BASE not configured");
+    err.status = 503;
+    throw err;
+  }
+  const bodyRaw = bodyObj !== undefined ? JSON.stringify(bodyObj) : undefined;
+  const res = await fetch(LAUNCHER_BASE + apiPath, {
+    method,
+    headers: bodyRaw ? { "content-type": "application/json" } : undefined,
+    body: bodyRaw,
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = { raw: text };
+  }
+  return { status: res.status, json };
+}
+
 app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     site: SITE,
     gameApiConfigured: Boolean(API_BASE && KEY_ID && KEY_SECRET),
+    launcherApiConfigured: Boolean(LAUNCHER_BASE),
   });
+});
+
+app.post("/api/launcher/register", async (req, res) => {
+  try {
+    const { status, json } = await launcherProxy("POST", "/api/launcher/register", req.body || {});
+    res.status(status).json(json);
+  } catch (e) {
+    res.status(e.status || 502).json({ ok: false, error: e.message || "Could not reach the login server." });
+  }
+});
+
+app.post("/api/launcher/verify", async (req, res) => {
+  try {
+    const { status, json } = await launcherProxy("POST", "/api/launcher/verify", req.body || {});
+    res.status(status).json(json);
+  } catch (e) {
+    res.status(e.status || 502).json({ ok: false, error: e.message || "Could not reach the login server." });
+  }
+});
+
+app.get("/api/launcher/bulletin", async (_req, res) => {
+  try {
+    const { status, json } = await launcherProxy("GET", "/api/launcher/bulletin");
+    res.status(status).json(json);
+  } catch (e) {
+    res.status(200).json({ ok: true, text: "Welcome to RAN Online Paladin." });
+  }
+});
+
+app.get("/api/launcher/maintenance", async (_req, res) => {
+  try {
+    const { status, json } = await launcherProxy("GET", "/api/launcher/maintenance");
+    res.status(status).json(json);
+  } catch (e) {
+    res.status(200).json({ ok: true, maintenance: false });
+  }
 });
 
 app.get("/api/packages", async (_req, res) => {
