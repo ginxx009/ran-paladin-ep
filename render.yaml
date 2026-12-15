@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: ran-paladin-ep
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: PUBLIC_SITE_NAME
+        value: RAN Online Paladin

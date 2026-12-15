@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RAN Online Paladin — E-Points</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg0: #0a1210;
+      --bg1: #15241f;
+      --panel: #1a2e28;
+      --line: #3d6b5a;
+      --text: #eef4f1;
+      --muted: #9aada4;
+      --accent: #7ec8a8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Source Sans 3", system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, #1e3d34 0%, transparent 55%),
+        linear-gradient(165deg, var(--bg1), var(--bg0));
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 4.5rem 1.5rem 3rem;
+    }
+    h1 {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(2.4rem, 6vw, 3.4rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      margin: 0 0 0.35rem;
+      line-height: 1.05;
+    }
+    .tag {
+      color: var(--accent);
+      font-size: 0.85rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin-bottom: 1.25rem;
+    }
+    p.lead {
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 36rem;
+      line-height: 1.55;
+      margin: 0 0 2rem;
+    }
+    .panel {
+      background: color-mix(in srgb, var(--panel) 88%, transparent);
+      border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+      border-radius: 2px;
+      padding: 1.25rem 1.35rem;
+    }
+    .panel h2 {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 1.35rem;
+      margin: 0 0 0.75rem;
+    }
+    .panel p { color: var(--muted); margin: 0 0 0.75rem; line-height: 1.5; }
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 1.5rem;
+    }
+    .status strong { color: var(--accent); }
+    code {
+      font-size: 0.82rem;
+      background: #0d1815;
+      padding: 0.15rem 0.4rem;
+      border-radius: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p class="tag">E-Points</p>
+    <h1>RAN Online Paladin</h1>
+    <p class="lead">
+      Top up E-Points for the Paladin campus. This site talks to the Paladin game API —
+      never Catalyst. Checkout wiring activates once Render env keys are set.
+    </p>
+    <section class="panel">
+      <h2>Coming online</h2>
+      <p>
+        Register / verify / packages / order flow will use HMAC calls to
+        <code>GAME_API_BASE</code>. Until then, this page is the public face for the launcher.
+      </p>
+      <p id="health">Checking API…</p>
+    </section>
+    <p class="status">Status: <strong id="cfg">…</strong></p>
+  </main>
+  <script>
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((j) => {
+        document.getElementById("health").textContent = j.ok
+          ? (j.gameApiConfigured
+              ? "Game API credentials are configured."
+              : "Site is up. Set GAME_API_BASE and HMAC keys on Render to enable packages.")
+          : "Health check failed.";
+        document.getElementById("cfg").textContent = j.gameApiConfigured ? "API ready" : "waiting for env";
+      })
+      .catch(() => {
+        document.getElementById("health").textContent = "Could not reach /api/health.";
+        document.getElementById("cfg").textContent = "offline";
+      });
+  </script>
+</body>
+</html>
