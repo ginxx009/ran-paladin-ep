@@ -148,6 +148,39 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+/** Public server status (Login/Session/Agent/Game World) — Catalyst-compatible shape. */
+app.get("/api/status", async (_req, res) => {
+  const empty = {
+    state: "offline",
+    online: false,
+    playersOnline: 0,
+    servers: [],
+    checkedAt: new Date().toISOString(),
+    maintenance: null,
+  };
+  try {
+    if (!LAUNCHER_BASE) {
+      res.status(200).json(empty);
+      return;
+    }
+    const { status, json } = await launcherProxy("GET", "/api/status");
+    if (status >= 200 && status < 300 && json && typeof json === "object") {
+      res.status(200).json({
+        state: json.state || "offline",
+        online: Boolean(json.online),
+        playersOnline: Number(json.playersOnline) || 0,
+        servers: Array.isArray(json.servers) ? json.servers : [],
+        checkedAt: json.checkedAt || new Date().toISOString(),
+        maintenance: json.maintenance || null,
+      });
+      return;
+    }
+    res.status(200).json(empty);
+  } catch {
+    res.status(200).json(empty);
+  }
+});
+
 app.post("/api/launcher/register", async (req, res) => {
   try {
     const { status, json } = await launcherProxy("POST", "/api/launcher/register", req.body || {});

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>RAN Online Paladin — GM Console</title>
+  <title>RAN Online Paladin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
@@ -17,6 +17,9 @@
       --muted: #9aada4;
       --accent: #7ec8a8;
       --danger: #e08a7a;
+      --online: #3dd68c;
+      --degraded: #e0b35a;
+      --offline: #e08a7a;
     }
     * { box-sizing: border-box; }
     body {
@@ -28,10 +31,74 @@
         radial-gradient(ellipse 80% 50% at 50% -10%, #1e3d34 0%, transparent 55%),
         linear-gradient(165deg, var(--bg1), var(--bg0));
     }
+    .status-bar {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 1.5rem 1.5rem 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+    }
+    @media (max-width: 640px) {
+      .status-bar { grid-template-columns: 1fr; }
+    }
+    .status-card {
+      position: relative;
+      background: color-mix(in srgb, var(--panel) 90%, transparent);
+      border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      min-height: 4.5rem;
+    }
+    .status-card small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 0.35rem;
+    }
+    .status-card strong {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .dot {
+      width: 0.65rem;
+      height: 0.65rem;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .dot.online { background: var(--online); box-shadow: 0 0 8px color-mix(in srgb, var(--online) 55%, transparent); }
+    .dot.degraded { background: var(--degraded); }
+    .dot.offline { background: var(--offline); }
+    .tip {
+      display: none;
+      position: absolute;
+      left: 0.75rem;
+      top: calc(100% + 0.35rem);
+      z-index: 5;
+      min-width: 11rem;
+      padding: 0.65rem 0.75rem;
+      background: #121c19;
+      border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: var(--text);
+      white-space: pre-line;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    .status-card:hover .tip,
+    .status-card:focus-within .tip { display: block; }
     .wrap {
       max-width: 480px;
       margin: 0 auto;
-      padding: 4.5rem 1.5rem 3rem;
+      padding: 2.5rem 1.5rem 3rem;
     }
     .wrap.wide { max-width: 720px; }
     h1 {
@@ -126,9 +193,29 @@
       padding: 0.15rem 0.4rem;
       border-radius: 2px;
     }
+    .countdown { color: #9ec9ff; }
   </style>
 </head>
 <body>
+  <section class="status-bar" aria-label="Server status">
+    <div class="status-card" tabindex="0">
+      <small>Server</small>
+      <div class="status-row">
+        <span class="dot" id="srvDot"></span>
+        <strong id="srvState">Checking…</strong>
+      </div>
+      <div class="tip" id="srvTip">Checking…</div>
+    </div>
+    <div class="status-card">
+      <small>Players Online</small>
+      <strong id="playersOnline">—</strong>
+    </div>
+    <div class="status-card">
+      <small>Grand Opening</small>
+      <strong class="countdown" id="grandOpen">Now Live!</strong>
+    </div>
+  </section>
+
   <main id="gate" class="wrap">
     <p class="tag">GM only</p>
     <h1>RAN Online Paladin</h1>
@@ -170,6 +257,8 @@
 
   <script>
     const TOKEN_KEY = "paladin_gm_token";
+    const POLL_MS = 20000;
+    const STATE_LABEL = { online: "Online", degraded: "Partial Outage", offline: "Offline" };
 
     function token() {
       return localStorage.getItem(TOKEN_KEY) || "";
@@ -190,6 +279,50 @@
       document.getElementById("gate").classList.add("hidden");
       document.getElementById("console").classList.remove("hidden");
       document.getElementById("who").textContent = me.username + " (type " + me.userType + ")";
+    }
+
+    function formatPhTime(iso) {
+      try {
+        return new Date(iso).toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          second: "2-digit",
+          timeZone: "Asia/Manila",
+        });
+      } catch {
+        return "";
+      }
+    }
+
+    function renderServerStatus(status) {
+      const state = (status && status.state) || "offline";
+      const label = STATE_LABEL[state] || "Offline";
+      const dot = document.getElementById("srvDot");
+      const strong = document.getElementById("srvState");
+      const tip = document.getElementById("srvTip");
+      const players = document.getElementById("playersOnline");
+      dot.className = "dot " + state;
+      strong.textContent = label;
+      const lines = (status && status.servers && status.servers.length)
+        ? status.servers.map((s) => s.name + ": " + (s.up ? "up" : "down"))
+        : ["No status yet"];
+      const at = status && status.checkedAt ? "Checked " + formatPhTime(status.checkedAt) + " (PH time)" : "";
+      tip.textContent = lines.concat(at ? [at] : []).join("\n");
+      if (status && status.online && state !== "offline") {
+        players.textContent = String(Number(status.playersOnline) || 0);
+      } else {
+        players.textContent = "—";
+      }
+    }
+
+    async function refreshServerStatus() {
+      try {
+        const r = await fetch("/api/status", { cache: "no-store" });
+        const j = await r.json();
+        renderServerStatus(j);
+      } catch {
+        renderServerStatus({ state: "offline", online: false, playersOnline: 0, servers: [], checkedAt: new Date().toISOString() });
+      }
     }
 
     async function refreshHealth() {
@@ -266,6 +399,8 @@
     });
 
     refreshHealth();
+    refreshServerStatus();
+    setInterval(refreshServerStatus, POLL_MS);
     trySession();
   </script>
 </body>
