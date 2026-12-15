@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>RAN Online Paladin — E-Points</title>
+  <title>RAN Online Paladin — GM Console</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
@@ -16,6 +16,7 @@
       --text: #eef4f1;
       --muted: #9aada4;
       --accent: #7ec8a8;
+      --danger: #e08a7a;
     }
     * { box-sizing: border-box; }
     body {
@@ -28,13 +29,14 @@
         linear-gradient(165deg, var(--bg1), var(--bg0));
     }
     .wrap {
-      max-width: 720px;
+      max-width: 480px;
       margin: 0 auto;
       padding: 4.5rem 1.5rem 3rem;
     }
+    .wrap.wide { max-width: 720px; }
     h1 {
       font-family: "Cormorant Garamond", Georgia, serif;
-      font-size: clamp(2.4rem, 6vw, 3.4rem);
+      font-size: clamp(2.2rem, 6vw, 3.1rem);
       font-weight: 700;
       letter-spacing: 0.02em;
       margin: 0 0 0.35rem;
@@ -50,9 +52,8 @@
     p.lead {
       color: var(--muted);
       font-size: 1.05rem;
-      max-width: 36rem;
       line-height: 1.55;
-      margin: 0 0 2rem;
+      margin: 0 0 1.75rem;
     }
     .panel {
       background: color-mix(in srgb, var(--panel) 88%, transparent);
@@ -65,7 +66,54 @@
       font-size: 1.35rem;
       margin: 0 0 0.75rem;
     }
-    .panel p { color: var(--muted); margin: 0 0 0.75rem; line-height: 1.5; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 0.75rem 0 0.35rem;
+    }
+    input {
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+      border-radius: 2px;
+      background: #0d1815;
+      color: var(--text);
+      font: inherit;
+    }
+    input:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
+    }
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+      flex-wrap: wrap;
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      padding: 0.65rem 1.1rem;
+      border: 0;
+      border-radius: 2px;
+      cursor: pointer;
+      background: var(--accent);
+      color: #0a1210;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    }
+    .msg {
+      margin-top: 0.85rem;
+      font-size: 0.9rem;
+      color: var(--danger);
+      min-height: 1.2em;
+    }
+    .msg.ok { color: var(--accent); }
+    .hidden { display: none !important; }
     .status {
       font-size: 0.85rem;
       color: var(--muted);
@@ -81,38 +129,144 @@
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <p class="tag">E-Points</p>
+  <main id="gate" class="wrap">
+    <p class="tag">GM only</p>
     <h1>RAN Online Paladin</h1>
     <p class="lead">
-      Top up E-Points for the Paladin campus. This site talks to the Paladin game API —
-      never Catalyst. Checkout wiring activates once Render env keys are set.
+      This console is for GM accounts (UserType ≥ 20). Player registration stays in the launcher.
     </p>
     <section class="panel">
-      <h2>Coming online</h2>
-      <p>
-        Register / verify / packages / order flow will use HMAC calls to
-        <code>GAME_API_BASE</code>. Until then, this page is the public face for the launcher.
-      </p>
-      <p id="health">Checking API…</p>
+      <h2>Sign in</h2>
+      <form id="loginForm">
+        <label for="username">GM username</label>
+        <input id="username" name="username" autocomplete="username" required maxlength="20" />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="20" />
+        <div class="actions">
+          <button type="submit">Enter</button>
+        </div>
+        <p class="msg" id="loginMsg" aria-live="polite"></p>
+      </form>
     </section>
     <p class="status">Status: <strong id="cfg">…</strong></p>
   </main>
+
+  <main id="console" class="wrap wide hidden">
+    <p class="tag">E-Points</p>
+    <h1>RAN Online Paladin</h1>
+    <p class="lead">
+      Signed in as <strong id="who">—</strong>. Top-up packages activate once
+      <code>GAME_API_BASE</code> and HMAC keys are set on Render.
+    </p>
+    <section class="panel">
+      <h2>Console</h2>
+      <p id="health">Checking API…</p>
+      <div class="actions">
+        <button type="button" class="secondary" id="logoutBtn">Sign out</button>
+      </div>
+    </section>
+    <p class="status">Session: <strong id="sess">active</strong></p>
+  </main>
+
   <script>
-    fetch("/api/health")
-      .then((r) => r.json())
-      .then((j) => {
-        document.getElementById("health").textContent = j.ok
-          ? (j.gameApiConfigured
-              ? "Game API credentials are configured."
-              : "Site is up. Set GAME_API_BASE and HMAC keys on Render to enable packages.")
-          : "Health check failed.";
-        document.getElementById("cfg").textContent = j.gameApiConfigured ? "API ready" : "waiting for env";
-      })
-      .catch(() => {
-        document.getElementById("health").textContent = "Could not reach /api/health.";
+    const TOKEN_KEY = "paladin_gm_token";
+
+    function token() {
+      return localStorage.getItem(TOKEN_KEY) || "";
+    }
+
+    function setToken(t) {
+      if (t) localStorage.setItem(TOKEN_KEY, t);
+      else localStorage.removeItem(TOKEN_KEY);
+    }
+
+    function showGate(msg) {
+      document.getElementById("gate").classList.remove("hidden");
+      document.getElementById("console").classList.add("hidden");
+      if (msg) document.getElementById("loginMsg").textContent = msg;
+    }
+
+    function showConsole(me) {
+      document.getElementById("gate").classList.add("hidden");
+      document.getElementById("console").classList.remove("hidden");
+      document.getElementById("who").textContent = me.username + " (type " + me.userType + ")";
+    }
+
+    async function refreshHealth() {
+      try {
+        const j = await fetch("/api/health").then((r) => r.json());
+        document.getElementById("cfg").textContent = j.launcherApiConfigured
+          ? "launcher API ready"
+          : "waiting for LAUNCHER_API_BASE";
+        const health = document.getElementById("health");
+        if (health) {
+          health.textContent = j.gameApiConfigured
+            ? "Game API credentials are configured."
+            : "Site is up. Set GAME_API_BASE and HMAC keys on Render to enable packages.";
+        }
+      } catch {
         document.getElementById("cfg").textContent = "offline";
-      });
+      }
+    }
+
+    async function trySession() {
+      const t = token();
+      if (!t) {
+        showGate("");
+        return;
+      }
+      try {
+        const r = await fetch("/api/gm/me", {
+          headers: { Authorization: "Bearer " + t },
+        });
+        const j = await r.json();
+        if (!r.ok || !j.ok) {
+          setToken("");
+          showGate("");
+          return;
+        }
+        showConsole(j);
+      } catch {
+        showGate("");
+      }
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("loginMsg");
+      msg.textContent = "";
+      msg.classList.remove("ok");
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+      try {
+        const r = await fetch("/api/gm/login", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        const j = await r.json();
+        if (!r.ok || !j.ok) {
+          msg.textContent = (j && j.error) || "Login failed.";
+          return;
+        }
+        setToken(j.token);
+        msg.classList.add("ok");
+        msg.textContent = "Signed in.";
+        showConsole(j);
+        refreshHealth();
+      } catch {
+        msg.textContent = "Could not reach the site.";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      setToken("");
+      document.getElementById("password").value = "";
+      showGate("Signed out.");
+    });
+
+    refreshHealth();
+    trySession();
   </script>
 </body>
 </html>

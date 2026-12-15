@@ -6,10 +6,11 @@
  *   LAUNCHER_API_BASE    — Paladin launcher API, e.g. http://13.140.71.91:3080
  *   GAME_API_BASE        — optional HMAC game-api for EP packages/orders
  *   RAN_KEY_ID / RAN_KEY_SECRET — HMAC credentials for game-api
+ *   GM_SESSION_SECRET    — HMAC secret for GM session tokens (required for site login)
  *   PUBLIC_SITE_NAME     — display name (default RAN Online Paladin)
  *
  * Launcher (GameLauncher.exe) calls HTTPS /api/launcher/* on this host.
- * Those routes proxy to LAUNCHER_API_BASE on the Paladin Contabo box.
+ * Browser EP console requires GM login (UserType >= 20) via /api/gm/login.
  */
 const express = require("express");
 const crypto = require("crypto");
@@ -22,13 +23,60 @@ const API_BASE = (process.env.GAME_API_BASE || "").replace(/\/$/, "");
 const LAUNCHER_BASE = (process.env.LAUNCHER_API_BASE || "").replace(/\/$/, "");
 const KEY_ID = process.env.RAN_KEY_ID || "";
 const KEY_SECRET = process.env.RAN_KEY_SECRET || "";
+const GM_SECRET = process.env.GM_SESSION_SECRET || process.env.RAN_KEY_SECRET || "paladin-gm-dev-only";
+const GM_TTL_SEC = 12 * 60 * 60;
 
 app.use(express.json({ limit: "64kb" }));
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "public"), { index: false }));
 
 function sign(method, pathWithQuery, bodyRaw, ts, nonce) {
   const payload = [method.toUpperCase(), pathWithQuery, String(ts), nonce, bodyRaw || ""].join("\n");
   return crypto.createHmac("sha256", KEY_SECRET).update(payload).digest("hex");
+}
+
+function b64url(buf) {
+  return Buffer.from(buf)
+    .toString("base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+}
+
+function issueGmSession({ userNum, userType, username }) {
+  const body = {
+    userNum,
+    userType,
+    username,
+    exp: Math.floor(Date.now() / 1000) + GM_TTL_SEC,
+  };
+  const payload = b64url(JSON.stringify(body));
+  const sig = crypto.createHmac("sha256", GM_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+function readGmSession(token) {
+  if (!token || typeof token !== "string" || !token.includes(".")) return null;
+  const [payload, sig] = token.split(".");
+  if (!payload || !sig) return null;
+  const expect = crypto.createHmac("sha256", GM_SECRET).update(payload).digest("base64url");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const json = JSON.parse(Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+    if (!json || typeof json.exp !== "number" || json.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!json.userNum || (json.userType | 0) < 20) return null;
+    return json;
+  } catch {
+    return null;
+  }
+}
+
+function gmFromReq(req) {
+  const hdr = req.headers.authorization || "";
+  const bearer = hdr.startsWith("Bearer ") ? hdr.slice(7).trim() : "";
+  const token = bearer || req.headers["x-gm-session"] || "";
+  return readGmSession(token);
 }
 
 async function gameApi(method, apiPath, bodyObj) {
@@ -96,6 +144,7 @@ app.get("/api/health", (_req, res) => {
     site: SITE,
     gameApiConfigured: Boolean(API_BASE && KEY_ID && KEY_SECRET),
     launcherApiConfigured: Boolean(LAUNCHER_BASE),
+    gmGate: true,
   });
 });
 
@@ -135,7 +184,56 @@ app.get("/api/launcher/maintenance", async (_req, res) => {
   }
 });
 
-app.get("/api/packages", async (_req, res) => {
+app.post("/api/gm/login", async (req, res) => {
+  try {
+    const username = String((req.body && req.body.username) || "").trim();
+    const password = String((req.body && req.body.password) || "");
+    if (!username || !password) {
+      res.status(400).json({ ok: false, error: "Username and password required." });
+      return;
+    }
+    const { status, json } = await launcherProxy("POST", "/api/gm/login", { username, password });
+    if (!json || !json.ok) {
+      res.status(status || 401).json(json || { ok: false, error: "Login failed." });
+      return;
+    }
+    if ((json.userType | 0) < 20) {
+      res.status(403).json({ ok: false, error: "GM accounts only." });
+      return;
+    }
+    const token = issueGmSession({
+      userNum: json.userNum,
+      userType: json.userType,
+      username,
+    });
+    res.status(200).json({
+      ok: true,
+      userNum: json.userNum,
+      userType: json.userType,
+      username,
+      token,
+      expiresIn: GM_TTL_SEC,
+    });
+  } catch (e) {
+    res.status(e.status || 502).json({ ok: false, error: e.message || "Could not reach the login server." });
+  }
+});
+
+app.get("/api/gm/me", (req, res) => {
+  const session = gmFromReq(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: "GM login required." });
+    return;
+  }
+  res.json({ ok: true, userNum: session.userNum, userType: session.userType, username: session.username });
+});
+
+app.get("/api/packages", async (req, res) => {
+  const session = gmFromReq(req);
+  if (!session) {
+    res.status(401).json({ error: "GM login required." });
+    return;
+  }
   try {
     const data = await gameApi("GET", "/v1/packages?live=0&userNum=0");
     res.json(data);
@@ -145,6 +243,11 @@ app.get("/api/packages", async (_req, res) => {
 });
 
 app.post("/api/orders", async (req, res) => {
+  const session = gmFromReq(req);
+  if (!session) {
+    res.status(401).json({ error: "GM login required." });
+    return;
+  }
   try {
     const data = await gameApi("POST", "/v1/orders", req.body || {});
     res.json(data);
