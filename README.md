@@ -12,7 +12,7 @@ Minimal Express BFF + GM-gated console for **Render** free tier.
    - optional `GAME_API_BASE` / `RAN_KEY_ID` / `RAN_KEY_SECRET` — HMAC game-api for EP packages/orders
    - optional `PUBLIC_SITE_NAME`
 4. Browser UI requires GM accounts (`UserType >= 20`). Launcher player register/verify stay open on `/api/launcher/*`.
-5. Launcher `kApiHost` / `kSite` is `ran-paladin-ep.onrender.com` (HTTPS). Registration is **not** game `:5101` and must not use Catalyst.
+5. Launcher API hosts are `www.ranpaladin.site` (HTTPS), falling back to `ran-paladin-ep.onrender.com`; `kSite` is `https://www.ranpaladin.site`. Registration is **not** game `:5101` and must not use Catalyst.
 
 ## Local
 

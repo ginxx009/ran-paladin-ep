@@ -8,7 +8,7 @@
  *   RAN_KEY_ID / RAN_KEY_SECRET — HMAC credentials for game-api
  *   GM_SESSION_SECRET    — HMAC secret for GM session tokens (required for site login)
  *   PUBLIC_SITE_NAME     — display name (default RAN Online Paladin)
- *   DOWNLOAD_BASE        — PC installer folder (default http://13.140.71.91/download)
+ *   DOWNLOAD_BASE        — PC installer folder (default http://dl.ranpaladin.site/download)
  *   SETUP_URL / ARCHIVE_URL — optional full overrides for Setup.exe / .7z
  *
  * Launcher (GameLauncher.exe) calls HTTPS /api/launcher/* on this host.
@@ -184,7 +184,7 @@ app.get("/api/status", async (_req, res) => {
 });
 
 /** Public PC installer links (hosted on the Paladin Contabo IIS /download/ folder). */
-const DOWNLOAD_BASE = (process.env.DOWNLOAD_BASE || "http://13.140.71.91/download").replace(/\/$/, "");
+const DOWNLOAD_BASE = (process.env.DOWNLOAD_BASE || "http://dl.ranpaladin.site/download").replace(/\/$/, "");
 const SETUP_FILE = "RAN-Online-Paladin-Setup.exe";
 const ARCHIVE_FILE = "RAN-Online-Paladin-Client.7z";
 const SETUP_URL = process.env.SETUP_URL || `${DOWNLOAD_BASE}/${SETUP_FILE}`;
