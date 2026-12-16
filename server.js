@@ -8,6 +8,8 @@
  *   RAN_KEY_ID / RAN_KEY_SECRET — HMAC credentials for game-api
  *   GM_SESSION_SECRET    — HMAC secret for GM session tokens (required for site login)
  *   PUBLIC_SITE_NAME     — display name (default RAN Online Paladin)
+ *   DOWNLOAD_BASE        — PC installer folder (default http://13.140.71.91/download)
+ *   SETUP_URL / ARCHIVE_URL — optional full overrides for Setup.exe / .7z
  *
  * Launcher (GameLauncher.exe) calls HTTPS /api/launcher/* on this host.
  * Browser EP console requires GM login (UserType >= 20) via /api/gm/login.
@@ -180,6 +182,48 @@ app.get("/api/status", async (_req, res) => {
     res.status(200).json(empty);
   }
 });
+
+/** Public PC installer links (hosted on the Paladin Contabo IIS /download/ folder). */
+const DOWNLOAD_BASE = (process.env.DOWNLOAD_BASE || "http://13.140.71.91/download").replace(/\/$/, "");
+const SETUP_FILE = "RAN-Online-Paladin-Setup.exe";
+const ARCHIVE_FILE = "RAN-Online-Paladin-Client.7z";
+const SETUP_URL = process.env.SETUP_URL || `${DOWNLOAD_BASE}/${SETUP_FILE}`;
+const ARCHIVE_URL = process.env.ARCHIVE_URL || `${DOWNLOAD_BASE}/${ARCHIVE_FILE}`;
+const DL_TTL_MS = 60 * 1000;
+let dlCache = { at: 0, body: null };
+
+async function headInfo(url, name) {
+  const info = { name, url, available: false, bytes: 0, modified: null };
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch(url, { method: "HEAD", signal: ctl.signal });
+    clearTimeout(t);
+    if (r.ok) {
+      info.available = true;
+      info.bytes = Number(r.headers.get("content-length")) || 0;
+      info.modified = r.headers.get("last-modified") || null;
+    }
+  } catch {
+    /* leave unavailable */
+  }
+  return info;
+}
+
+app.get("/api/download", async (_req, res) => {
+  const now = Date.now();
+  if (!dlCache.body || now - dlCache.at > DL_TTL_MS) {
+    const [setup, archive] = await Promise.all([
+      headInfo(SETUP_URL, SETUP_FILE),
+      headInfo(ARCHIVE_URL, ARCHIVE_FILE),
+    ]);
+    dlCache = { at: now, body: { ok: true, setup, archive, checkedAt: new Date().toISOString() } };
+  }
+  res.json(dlCache.body);
+});
+
+app.get("/download/setup", (_req, res) => res.redirect(302, SETUP_URL));
+app.get("/download/client", (_req, res) => res.redirect(302, ARCHIVE_URL));
 
 app.post("/api/launcher/register", async (req, res) => {
   try {

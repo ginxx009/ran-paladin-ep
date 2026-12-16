@@ -194,6 +194,48 @@
       border-radius: 2px;
     }
     .countdown { color: #9ec9ff; }
+    .download {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2.25rem 1.5rem 0;
+    }
+    .download .hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+    }
+    .download h1 { margin-bottom: 0.2rem; }
+    a.btn {
+      display: inline-block;
+      font-weight: 600;
+      padding: 0.85rem 1.5rem;
+      border-radius: 2px;
+      text-decoration: none;
+      background: var(--accent);
+      color: #0a1210;
+      font-size: 1.05rem;
+    }
+    a.btn:hover { filter: brightness(1.08); }
+    a.btn.disabled { opacity: 0.45; pointer-events: none; }
+    a.btn.secondary {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+      font-size: 0.9rem;
+      padding: 0.55rem 1rem;
+    }
+    .dl-meta { color: var(--muted); font-size: 0.85rem; margin-top: 0.5rem; }
+    .dl-steps {
+      margin: 1.1rem 0 0;
+      padding-left: 1.2rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+    .dl-warn { color: var(--degraded); font-size: 0.85rem; margin-top: 0.85rem; }
+    .dl-alt { margin-top: 1rem; font-size: 0.88rem; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -213,6 +255,30 @@
     <div class="status-card">
       <small>Grand Opening</small>
       <strong class="countdown" id="grandOpen">Now Live!</strong>
+    </div>
+  </section>
+
+  <section class="download" id="download" aria-label="Download for PC">
+    <div class="panel">
+      <div class="hero">
+        <div>
+          <p class="tag" style="margin-bottom:0.5rem">Windows PC</p>
+          <h2 style="font-size:1.8rem;margin:0">Download RAN Online Paladin</h2>
+          <p class="dl-meta" id="setupMeta">Checking installer…</p>
+        </div>
+        <a class="btn disabled" id="setupBtn" href="/download/setup" download>Download Setup</a>
+      </div>
+      <ol class="dl-steps">
+        <li>Run <code>RAN-Online-Paladin-Setup.exe</code> and keep the default install folder.</li>
+        <li>Open <strong>RAN Online Paladin</strong> from the desktop shortcut (the launcher updates the game, then register or log in there).</li>
+      </ol>
+      <p class="dl-warn">Do not install inside OneDrive or any cloud-synced Documents folder &mdash; the client will crash on the loading screen.</p>
+      <p class="dl-alt">
+        Setup blocked by your browser or Windows SmartScreen? Choose <em>Keep</em> / <em>More info &rarr; Run anyway</em>.
+        Prefer a manual install?
+        <a class="btn secondary" id="archiveBtn" href="/download/client" download>Download .7z archive</a>
+        <span id="archiveMeta"></span>
+      </p>
     </div>
   </section>
 
@@ -398,6 +464,37 @@
       showGate("Signed out.");
     });
 
+    function fmtSize(bytes) {
+      if (!bytes) return "";
+      const gb = bytes / (1024 * 1024 * 1024);
+      return gb >= 1 ? gb.toFixed(2) + " GB" : (bytes / (1024 * 1024)).toFixed(0) + " MB";
+    }
+
+    async function refreshDownload() {
+      const meta = document.getElementById("setupMeta");
+      const btn = document.getElementById("setupBtn");
+      const aMeta = document.getElementById("archiveMeta");
+      try {
+        const j = await fetch("/api/download", { cache: "no-store" }).then((r) => r.json());
+        const s = j.setup || {};
+        if (s.available) {
+          btn.classList.remove("disabled");
+          const when = s.modified ? " · updated " + new Date(s.modified).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+          meta.textContent = "Setup.exe · " + fmtSize(s.bytes) + when + " · Windows 10/11";
+        } else {
+          btn.classList.add("disabled");
+          meta.textContent = "Installer is temporarily unavailable. Please try again shortly.";
+        }
+        const a = j.archive || {};
+        if (a.available) aMeta.textContent = "(" + fmtSize(a.bytes) + ")";
+      } catch {
+        // Keep the link usable even if the status probe fails.
+        btn.classList.remove("disabled");
+        meta.textContent = "Setup.exe · Windows 10/11";
+      }
+    }
+
+    refreshDownload();
     refreshHealth();
     refreshServerStatus();
     setInterval(refreshServerStatus, POLL_MS);
