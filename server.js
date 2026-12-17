@@ -44,11 +44,12 @@ function b64url(buf) {
     .replace(/\//g, "_");
 }
 
-function issueGmSession({ userNum, userType, username }) {
+function issueGmSession({ userNum, userType, username, vt }) {
   const body = {
     userNum,
     userType,
     username,
+    vt: vt || "",
     exp: Math.floor(Date.now() / 1000) + GM_TTL_SEC,
   };
   const payload = b64url(JSON.stringify(body));
@@ -118,16 +119,19 @@ async function gameApi(method, apiPath, bodyObj) {
   return json;
 }
 
-async function launcherProxy(method, apiPath, bodyObj) {
+async function launcherProxy(method, apiPath, bodyObj, bearer) {
   if (!LAUNCHER_BASE) {
     const err = new Error("LAUNCHER_API_BASE not configured");
     err.status = 503;
     throw err;
   }
   const bodyRaw = bodyObj !== undefined ? JSON.stringify(bodyObj) : undefined;
+  const headers = {};
+  if (bodyRaw) headers["content-type"] = "application/json";
+  if (bearer) headers.authorization = "Bearer " + bearer;
   const res = await fetch(LAUNCHER_BASE + apiPath, {
     method,
-    headers: bodyRaw ? { "content-type": "application/json" } : undefined,
+    headers,
     body: bodyRaw,
   });
   const text = await res.text();
@@ -282,6 +286,7 @@ app.post("/api/gm/login", async (req, res) => {
       userNum: json.userNum,
       userType: json.userType,
       username,
+      vt: json.gmToken || "",
     });
     res.status(200).json({
       ok: true,
@@ -303,6 +308,54 @@ app.get("/api/gm/me", (req, res) => {
     return;
   }
   res.json({ ok: true, userNum: session.userNum, userType: session.userType, username: session.username });
+});
+
+/** GM E-Point grants: forwarded to the Paladin launcher API with the VPS-signed GM token. */
+async function gmEp(req, res, method, apiPath, body) {
+  const session = gmFromReq(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: "GM login required." });
+    return;
+  }
+  if (!session.vt) {
+    res.status(401).json({ ok: false, error: "Please sign out and sign in again." });
+    return;
+  }
+  try {
+    const { status, json } = await launcherProxy(method, apiPath, body, session.vt);
+    if (status === 401) {
+      res.status(401).json({ ok: false, error: "Session expired. Please sign in again." });
+      return;
+    }
+    res.status(status).json(json);
+  } catch (e) {
+    res.status(e.status || 502).json({ ok: false, error: e.message || "Could not reach the game server." });
+  }
+}
+
+app.get("/api/gm/ep/lookup", (req, res) =>
+  gmEp(req, res, "GET", "/api/gm/ep/lookup?q=" + encodeURIComponent(String(req.query.q || "")))
+);
+
+app.get("/api/gm/ep/history", (req, res) =>
+  gmEp(
+    req,
+    res,
+    "GET",
+    "/api/gm/ep/history?limit=" + encodeURIComponent(String(req.query.limit || "100")) +
+      "&q=" + encodeURIComponent(String(req.query.q || ""))
+  )
+);
+
+app.post("/api/gm/ep/add", (req, res) => {
+  const b = req.body || {};
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  gmEp(req, res, "POST", "/api/gm/ep/add", {
+    chaNum: b.chaNum,
+    amount: b.amount,
+    note: String(b.note || "").slice(0, 200),
+    clientIp: fwd || req.ip || "",
+  });
 });
 
 app.get("/api/packages", async (req, res) => {

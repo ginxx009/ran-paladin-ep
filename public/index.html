@@ -236,6 +236,16 @@
     }
     .dl-warn { color: var(--degraded); font-size: 0.85rem; margin-top: 0.85rem; }
     .dl-alt { margin-top: 1rem; font-size: 0.88rem; color: var(--muted); }
+    .wrap.wide { max-width: 860px; }
+    table.ep { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.6rem; }
+    table.ep th, table.ep td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+    table.ep th { color: var(--muted); font-weight: 600; }
+    table.ep td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    table.ep tr.pick { cursor: pointer; }
+    table.ep tr.pick:hover td, table.ep tr.sel td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    @media (max-width: 560px) { .row2 { grid-template-columns: 1fr; } }
+    .hist-wrap { overflow-x: auto; }
   </style>
 </head>
 <body>
@@ -308,8 +318,7 @@
     <p class="tag">E-Points</p>
     <h1>RAN Online Paladin</h1>
     <p class="lead">
-      Signed in as <strong id="who">—</strong>. Top-up packages activate once
-      <code>GAME_API_BASE</code> and HMAC keys are set on Render.
+      Signed in as <strong id="who">—</strong>. Add E-Points to a character below; every grant is logged.
     </p>
     <section class="panel">
       <h2>Console</h2>
@@ -317,6 +326,40 @@
       <div class="actions">
         <button type="button" class="secondary" id="logoutBtn">Sign out</button>
       </div>
+    </section>
+    <section class="panel" style="margin-top:1.25rem">
+      <h2>Add E-Points</h2>
+      <p class="dl-meta" style="margin:0 0 0.5rem">Search a character, pick it, enter how many E-Points to add. E-Points are account-wide and show in the Item Mall right away.</p>
+      <form id="epSearchForm">
+        <label for="epQuery">Character name (or account ID)</label>
+        <div style="display:flex;gap:0.5rem">
+          <input id="epQuery" autocomplete="off" maxlength="33" placeholder="e.g. swww">
+          <button type="submit" class="secondary">Search</button>
+        </div>
+      </form>
+      <div class="hist-wrap" id="epResultsWrap" hidden>
+        <table class="ep" id="epResults"><thead><tr><th>Character</th><th>Lv</th><th>Account</th><th class="num">E-Points</th></tr></thead><tbody></tbody></table>
+      </div>
+      <form id="epAddForm" class="hidden">
+        <p class="dl-meta" style="margin:0.9rem 0 0">Adding to: <strong id="epTarget" style="color:var(--accent)"></strong></p>
+        <div class="row2">
+          <div><label for="epAmount">E-Points to add (1 &ndash; 1,000,000)</label><input id="epAmount" type="number" min="1" max="1000000" step="1" required></div>
+          <div><label for="epNote">Note (optional)</label><input id="epNote" maxlength="200" placeholder="e.g. event reward"></div>
+        </div>
+        <div class="actions"><button type="submit" id="epAddBtn">Add E-Points</button></div>
+      </form>
+      <p class="msg" id="epMsg" aria-live="polite"></p>
+    </section>
+    <section class="panel" style="margin-top:1.25rem">
+      <h2>E-Point history</h2>
+      <div style="display:flex;gap:0.5rem;align-items:end">
+        <div style="flex:1"><label for="epHistQ">Filter (character, account or GM)</label><input id="epHistQ" maxlength="33" placeholder="leave empty for latest 100"></div>
+        <button type="button" class="secondary" id="epHistBtn">Refresh</button>
+      </div>
+      <div class="hist-wrap">
+        <table class="ep" id="epHist"><thead><tr><th>Time (PH)</th><th>GM</th><th>Character</th><th>Account</th><th class="num">Added</th><th class="num">Before &rarr; After</th><th>Note</th></tr></thead><tbody></tbody></table>
+      </div>
+      <p class="msg" id="epHistMsg"></p>
     </section>
     <p class="status">Session: <strong id="sess">active</strong></p>
   </main>
@@ -345,6 +388,7 @@
       document.getElementById("gate").classList.add("hidden");
       document.getElementById("console").classList.remove("hidden");
       document.getElementById("who").textContent = me.username + " (type " + me.userType + ")";
+      if (typeof loadHistory === "function") loadHistory();
     }
 
     function formatPhTime(iso) {
@@ -462,6 +506,84 @@
       setToken("");
       document.getElementById("password").value = "";
       showGate("Signed out.");
+    });
+
+
+    // ---- GM E-Points ----
+    const nf = new Intl.NumberFormat("en-US");
+    let epPick = null;
+    function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    async function gmFetch(url, opts) {
+      const o = opts || {};
+      o.headers = Object.assign({ Authorization: "Bearer " + token() }, o.headers || {});
+      const r = await fetch(url, o);
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { setToken(""); showGate((j && j.error) || "Please sign in again."); }
+      return { ok: r.ok && j.ok !== false, j };
+    }
+    function phTime(iso) {
+      try { return new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return iso; }
+    }
+    async function loadHistory() {
+      const msg = document.getElementById("epHistMsg");
+      msg.textContent = "";
+      const q = document.getElementById("epHistQ").value.trim();
+      const { ok, j } = await gmFetch("/api/gm/ep/history?limit=100&q=" + encodeURIComponent(q));
+      const tb = document.querySelector("#epHist tbody");
+      if (!ok) { msg.textContent = (j && j.error) || "Could not load history."; return; }
+      tb.innerHTML = (j.rows || []).map((r) =>
+        "<tr><td>" + esc(phTime(r.at)) + "</td><td>" + esc(r.gm) + "</td><td>" + esc(r.chaName) + "</td><td>" + esc(r.userId) +
+        '</td><td class="num">+' + nf.format(r.amount) + '</td><td class="num">' + nf.format(r.before) + " &rarr; " + nf.format(r.after) +
+        "</td><td>" + esc(r.note) + "</td></tr>").join("") || '<tr><td colspan="7">No E-Points added yet.</td></tr>';
+    }
+    document.getElementById("epHistBtn").addEventListener("click", loadHistory);
+    document.getElementById("epSearchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("epMsg");
+      msg.classList.remove("ok"); msg.textContent = "";
+      const q = document.getElementById("epQuery").value.trim();
+      if (q.length < 2) { msg.textContent = "Type at least 2 characters."; return; }
+      const { ok, j } = await gmFetch("/api/gm/ep/lookup?q=" + encodeURIComponent(q));
+      if (!ok) { msg.textContent = (j && j.error) || "Search failed."; return; }
+      const rows = j.rows || [];
+      const wrap = document.getElementById("epResultsWrap");
+      const tb = document.querySelector("#epResults tbody");
+      epPick = null;
+      document.getElementById("epAddForm").classList.add("hidden");
+      wrap.hidden = false;
+      tb.innerHTML = rows.map((r, i) =>
+        '<tr class="pick" data-i="' + i + '"><td>' + esc(r.chaName) + "</td><td>" + esc(r.level) + "</td><td>" + esc(r.userId) +
+        '</td><td class="num">' + nf.format(r.ep) + "</td></tr>").join("") || '<tr><td colspan="4">No character found.</td></tr>';
+      tb.onclick = (ev) => {
+        const tr = ev.target.closest("tr.pick"); if (!tr) return;
+        tb.querySelectorAll("tr").forEach((x) => x.classList.remove("sel")); tr.classList.add("sel");
+        epPick = rows[Number(tr.dataset.i)];
+        document.getElementById("epTarget").textContent = epPick.chaName + " (" + epPick.userId + ") \u2014 now " + nf.format(epPick.ep) + " EP";
+        document.getElementById("epAddForm").classList.remove("hidden");
+        document.getElementById("epAmount").focus();
+      };
+    });
+    document.getElementById("epAddForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("epMsg");
+      msg.classList.remove("ok"); msg.textContent = "";
+      if (!epPick) { msg.textContent = "Pick a character first."; return; }
+      const amount = Number(document.getElementById("epAmount").value);
+      if (!Number.isInteger(amount) || amount < 1 || amount > 1000000) { msg.textContent = "Amount must be 1 to 1,000,000."; return; }
+      if (!confirm("Add " + nf.format(amount) + " E-Points to " + epPick.chaName + " (" + epPick.userId + ")?")) return;
+      const btn = document.getElementById("epAddBtn"); btn.disabled = true;
+      const { ok, j } = await gmFetch("/api/gm/ep/add", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chaNum: epPick.chaNum, amount, note: document.getElementById("epNote").value.trim() }),
+      });
+      btn.disabled = false;
+      if (!ok) { msg.textContent = (j && j.error) || "Could not add E-Points."; return; }
+      msg.classList.add("ok");
+      msg.textContent = "Added " + nf.format(j.amount) + " EP to " + j.chaName + " (" + j.userId + "): " + nf.format(j.before) + " \u2192 " + nf.format(j.after) + ".";
+      epPick.ep = j.after;
+      document.getElementById("epTarget").textContent = epPick.chaName + " (" + epPick.userId + ") \u2014 now " + nf.format(j.after) + " EP";
+      document.getElementById("epAmount").value = ""; document.getElementById("epNote").value = "";
+      loadHistory();
     });
 
     function fmtSize(bytes) {
