@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>GM Credentials — RAN Online Paladin</title>
+  <meta name="theme-color" content="#0b0b0c" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <style>
+    .gate { min-height: calc(100vh - 68px); display: grid; place-items: center; padding: 2rem 0; }
+    .gate .card { width: min(420px, 100% - 3rem); }
+    .gate h1 { font-size: 2.2rem; margin: 0 0 0.25rem; }
+    .gate .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.5rem; }
+    .console { padding: 2.5rem 0 4rem; }
+    .console h1 { font-size: 2.6rem; margin-bottom: 0.25rem; }
+    .who { color: var(--muted); margin: 0 0 2rem; }
+    .who strong { color: var(--text); }
+    .topline { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+    .card + .card { margin-top: 1.5rem; }
+    .card h2 { font-size: 1.4rem; margin-bottom: 0.25rem; }
+    .card .hint { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.88rem; }
+    .target { margin: 1.25rem 0 0; font-size: 0.92rem; color: var(--muted); }
+    .target strong { color: var(--gold-hi); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <span class="brand">
+        <img src="/assets/logo.png" alt="" width="40" height="40" />
+        <span>RAN Online <b>Paladin</b></span>
+      </span>
+      <span class="nav"><span style="color:var(--muted)">GM credentials</span></span>
+    </div>
+  </header>
+
+  <main id="gate" class="gate">
+    <section class="card">
+      <h1>GM sign in</h1>
+      <p class="sub">Authorized game masters only (account level 20 and above).</p>
+      <form id="loginForm">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" required maxlength="20" />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="20" />
+        <div class="actions"><button class="btn" type="submit" style="width:100%">Sign in</button></div>
+        <p class="msg" id="loginMsg" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <main id="console" class="console hidden">
+    <div class="container">
+      <div class="topline">
+        <div>
+          <h1>E-Points</h1>
+          <p class="who">Signed in as <strong id="who">&mdash;</strong></p>
+        </div>
+        <button type="button" class="btn ghost" id="logoutBtn">Sign out</button>
+      </div>
+
+      <section class="card">
+        <h2>Add E-Points</h2>
+        <p class="hint">Search a character, select it, then enter the amount. E-Points are account-wide and appear in the Item Mall immediately.</p>
+        <form id="epSearchForm">
+          <label for="epQuery">Character name or account ID</label>
+          <div class="inline">
+            <input id="epQuery" autocomplete="off" maxlength="33" />
+            <button type="submit" class="btn ghost">Search</button>
+          </div>
+        </form>
+        <div class="scroll-x" id="epResultsWrap" hidden>
+          <table class="data" id="epResults"><thead><tr><th>Character</th><th>Level</th><th>Account</th><th class="num">E-Points</th></tr></thead><tbody></tbody></table>
+        </div>
+        <form id="epAddForm" class="hidden">
+          <p class="target">Adding to <strong id="epTarget"></strong></p>
+          <div class="row2">
+            <div><label for="epAmount">Amount (1 &ndash; 1,000,000)</label><input id="epAmount" type="number" min="1" max="1000000" step="1" required /></div>
+            <div><label for="epNote">Note (optional)</label><input id="epNote" maxlength="200" /></div>
+          </div>
+          <div class="actions"><button type="submit" class="btn" id="epAddBtn">Add E-Points</button></div>
+        </form>
+        <p class="msg" id="epMsg" aria-live="polite"></p>
+      </section>
+
+      <section class="card">
+        <h2>History</h2>
+        <p class="hint">Every grant is logged with the GM, character, amount and balance change.</p>
+        <div class="inline" style="align-items:flex-end">
+          <div style="flex:1"><label for="epHistQ">Filter by character, account or GM</label><input id="epHistQ" maxlength="33" /></div>
+          <button type="button" class="btn ghost" id="epHistBtn">Refresh</button>
+        </div>
+        <div class="scroll-x">
+          <table class="data" id="epHist"><thead><tr><th>Time (PH)</th><th>GM</th><th>Character</th><th>Account</th><th class="num">Added</th><th class="num">Balance</th><th>Note</th></tr></thead><tbody></tbody></table>
+        </div>
+        <p class="msg" id="epHistMsg"></p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const TOKEN_KEY = "paladin_gm_token";
+    const nf = new Intl.NumberFormat("en-US");
+    let epPick = null;
+
+    const token = () => sessionStorage.getItem(TOKEN_KEY) || "";
+    const setToken = (t) => (t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY));
+    const esc = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const $ = (id) => document.getElementById(id);
+
+    function showGate(msg) {
+      $("gate").classList.remove("hidden");
+      $("console").classList.add("hidden");
+      if (msg) $("loginMsg").textContent = msg;
+    }
+    function showConsole(me) {
+      $("gate").classList.add("hidden");
+      $("console").classList.remove("hidden");
+      $("who").textContent = me.username;
+      loadHistory();
+    }
+
+    async function gmFetch(url, opts) {
+      const o = opts || {};
+      o.headers = Object.assign({ Authorization: "Bearer " + token() }, o.headers || {});
+      const r = await fetch(url, o);
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { setToken(""); showGate((j && j.error) || "Please sign in again."); }
+      return { ok: r.ok && j.ok !== false, j };
+    }
+
+    function phTime(iso) {
+      try { return new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return iso; }
+    }
+
+    async function trySession() {
+      if (!token()) { showGate(""); return; }
+      try {
+        const r = await fetch("/api/gm/me", { headers: { Authorization: "Bearer " + token() } });
+        const j = await r.json();
+        if (!r.ok || !j.ok) { setToken(""); showGate(""); return; }
+        showConsole(j);
+      } catch { showGate(""); }
+    }
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("loginMsg");
+      msg.textContent = ""; msg.classList.remove("ok");
+      try {
+        const r = await fetch("/api/gm/login", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ username: $("username").value.trim(), password: $("password").value }),
+        });
+        const j = await r.json();
+        if (!r.ok || !j.ok) { msg.textContent = (j && j.error) || "Sign in failed."; return; }
+        setToken(j.token);
+        $("password").value = "";
+        showConsole(j);
+      } catch { msg.textContent = "Could not reach the server."; }
+    });
+
+    $("logoutBtn").addEventListener("click", () => {
+      setToken("");
+      $("password").value = "";
+      showGate("Signed out.");
+    });
+
+    async function loadHistory() {
+      const msg = $("epHistMsg");
+      msg.textContent = "";
+      const { ok, j } = await gmFetch("/api/gm/ep/history?limit=100&q=" + encodeURIComponent($("epHistQ").value.trim()));
+      const tb = document.querySelector("#epHist tbody");
+      if (!ok) { msg.textContent = (j && j.error) || "Could not load history."; return; }
+      tb.innerHTML = (j.rows || []).map((r) =>
+        "<tr><td>" + esc(phTime(r.at)) + "</td><td>" + esc(r.gm) + "</td><td>" + esc(r.chaName) + "</td><td>" + esc(r.userId) +
+        '</td><td class="num">+' + nf.format(r.amount) + '</td><td class="num">' + nf.format(r.before) + " &rarr; " + nf.format(r.after) +
+        "</td><td>" + esc(r.note) + "</td></tr>").join("") || '<tr><td colspan="7">No E-Points added yet.</td></tr>';
+    }
+    $("epHistBtn").addEventListener("click", loadHistory);
+
+    $("epSearchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("epMsg");
+      msg.classList.remove("ok"); msg.textContent = "";
+      const q = $("epQuery").value.trim();
+      if (q.length < 2) { msg.textContent = "Enter at least 2 characters."; return; }
+      const { ok, j } = await gmFetch("/api/gm/ep/lookup?q=" + encodeURIComponent(q));
+      if (!ok) { msg.textContent = (j && j.error) || "Search failed."; return; }
+      const rows = j.rows || [];
+      const tb = document.querySelector("#epResults tbody");
+      epPick = null;
+      $("epAddForm").classList.add("hidden");
+      $("epResultsWrap").hidden = false;
+      tb.innerHTML = rows.map((r, i) =>
+        '<tr class="pick" data-i="' + i + '"><td>' + esc(r.chaName) + "</td><td>" + esc(r.level) + "</td><td>" + esc(r.userId) +
+        '</td><td class="num">' + nf.format(r.ep) + "</td></tr>").join("") || '<tr><td colspan="4">No character found.</td></tr>';
+      tb.onclick = (ev) => {
+        const tr = ev.target.closest("tr.pick"); if (!tr) return;
+        tb.querySelectorAll("tr").forEach((x) => x.classList.remove("sel")); tr.classList.add("sel");
+        epPick = rows[Number(tr.dataset.i)];
+        $("epTarget").textContent = epPick.chaName + " (" + epPick.userId + "), current balance " + nf.format(epPick.ep);
+        $("epAddForm").classList.remove("hidden");
+        $("epAmount").focus();
+      };
+    });
+
+    $("epAddForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("epMsg");
+      msg.classList.remove("ok"); msg.textContent = "";
+      if (!epPick) { msg.textContent = "Select a character first."; return; }
+      const amount = Number($("epAmount").value);
+      if (!Number.isInteger(amount) || amount < 1 || amount > 1000000) { msg.textContent = "Amount must be between 1 and 1,000,000."; return; }
+      if (!confirm("Add " + nf.format(amount) + " E-Points to " + epPick.chaName + " (" + epPick.userId + ")?")) return;
+      const btn = $("epAddBtn"); btn.disabled = true;
+      const { ok, j } = await gmFetch("/api/gm/ep/add", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chaNum: epPick.chaNum, amount, note: $("epNote").value.trim() }),
+      });
+      btn.disabled = false;
+      if (!ok) { msg.textContent = (j && j.error) || "Could not add E-Points."; return; }
+      msg.classList.add("ok");
+      msg.textContent = "Added " + nf.format(j.amount) + " E-Points to " + j.chaName + " (" + j.userId + "): " + nf.format(j.before) + " \u2192 " + nf.format(j.after) + ".";
+      epPick.ep = j.after;
+      $("epTarget").textContent = epPick.chaName + " (" + epPick.userId + "), current balance " + nf.format(j.after);
+      $("epAmount").value = ""; $("epNote").value = "";
+      loadHistory();
+    });
+
+    trySession();
+  </script>
+</body>
+</html>

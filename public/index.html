@@ -3,624 +3,191 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>RAN Online Paladin</title>
+  <title>RAN Online Paladin — Mobile &amp; PC</title>
+  <meta name="description" content="RAN Online Paladin for Windows PC and Android. Download the client, create an account in the launcher and play." />
+  <meta name="theme-color" content="#0b0b0c" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <meta property="og:title" content="RAN Online Paladin" />
+  <meta property="og:description" content="RAN Online Paladin for Windows PC and Android." />
+  <meta property="og:image" content="/assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg0: #0a1210;
-      --bg1: #15241f;
-      --panel: #1a2e28;
-      --line: #3d6b5a;
-      --text: #eef4f1;
-      --muted: #9aada4;
-      --accent: #7ec8a8;
-      --danger: #e08a7a;
-      --online: #3dd68c;
-      --degraded: #e0b35a;
-      --offline: #e08a7a;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: "Source Sans 3", system-ui, sans-serif;
-      color: var(--text);
-      background:
-        radial-gradient(ellipse 80% 50% at 50% -10%, #1e3d34 0%, transparent 55%),
-        linear-gradient(165deg, var(--bg1), var(--bg0));
-    }
-    .status-bar {
-      max-width: 720px;
-      margin: 0 auto;
-      padding: 1.5rem 1.5rem 0;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.75rem;
-    }
-    @media (max-width: 640px) {
-      .status-bar { grid-template-columns: 1fr; }
-    }
-    .status-card {
-      position: relative;
-      background: color-mix(in srgb, var(--panel) 90%, transparent);
-      border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
-      border-radius: 10px;
-      padding: 0.85rem 1rem;
-      min-height: 4.5rem;
-    }
-    .status-card small {
-      display: block;
-      color: var(--muted);
-      font-size: 0.72rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      margin-bottom: 0.35rem;
-    }
-    .status-card strong {
-      font-size: 1.15rem;
-      font-weight: 600;
-    }
-    .status-row {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .dot {
-      width: 0.65rem;
-      height: 0.65rem;
-      border-radius: 50%;
-      background: var(--muted);
-      flex-shrink: 0;
-    }
-    .dot.online { background: var(--online); box-shadow: 0 0 8px color-mix(in srgb, var(--online) 55%, transparent); }
-    .dot.degraded { background: var(--degraded); }
-    .dot.offline { background: var(--offline); }
-    .tip {
-      display: none;
-      position: absolute;
-      left: 0.75rem;
-      top: calc(100% + 0.35rem);
-      z-index: 5;
-      min-width: 11rem;
-      padding: 0.65rem 0.75rem;
-      background: #121c19;
-      border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-      border-radius: 6px;
-      font-size: 0.82rem;
-      color: var(--text);
-      white-space: pre-line;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
-    }
-    .status-card:hover .tip,
-    .status-card:focus-within .tip { display: block; }
-    .wrap {
-      max-width: 480px;
-      margin: 0 auto;
-      padding: 2.5rem 1.5rem 3rem;
-    }
-    .wrap.wide { max-width: 720px; }
-    h1 {
-      font-family: "Cormorant Garamond", Georgia, serif;
-      font-size: clamp(2.2rem, 6vw, 3.1rem);
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      margin: 0 0 0.35rem;
-      line-height: 1.05;
-    }
-    .tag {
-      color: var(--accent);
-      font-size: 0.85rem;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      margin-bottom: 1.25rem;
-    }
-    p.lead {
-      color: var(--muted);
-      font-size: 1.05rem;
-      line-height: 1.55;
-      margin: 0 0 1.75rem;
-    }
-    .panel {
-      background: color-mix(in srgb, var(--panel) 88%, transparent);
-      border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
-      border-radius: 2px;
-      padding: 1.25rem 1.35rem;
-    }
-    .panel h2 {
-      font-family: "Cormorant Garamond", Georgia, serif;
-      font-size: 1.35rem;
-      margin: 0 0 0.75rem;
-    }
-    label {
-      display: block;
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin: 0.75rem 0 0.35rem;
-    }
-    input {
-      width: 100%;
-      padding: 0.65rem 0.75rem;
-      border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-      border-radius: 2px;
-      background: #0d1815;
-      color: var(--text);
-      font: inherit;
-    }
-    input:focus {
-      outline: 1px solid var(--accent);
-      border-color: var(--accent);
-    }
-    .actions {
-      display: flex;
-      gap: 0.75rem;
-      margin-top: 1.25rem;
-      flex-wrap: wrap;
-    }
-    button {
-      font: inherit;
-      font-weight: 600;
-      padding: 0.65rem 1.1rem;
-      border: 0;
-      border-radius: 2px;
-      cursor: pointer;
-      background: var(--accent);
-      color: #0a1210;
-    }
-    button.secondary {
-      background: transparent;
-      color: var(--accent);
-      border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-    }
-    .msg {
-      margin-top: 0.85rem;
-      font-size: 0.9rem;
-      color: var(--danger);
-      min-height: 1.2em;
-    }
-    .msg.ok { color: var(--accent); }
-    .hidden { display: none !important; }
-    .status {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-top: 1.5rem;
-    }
-    .status strong { color: var(--accent); }
-    code {
-      font-size: 0.82rem;
-      background: #0d1815;
-      padding: 0.15rem 0.4rem;
-      border-radius: 2px;
-    }
-    .countdown { color: #9ec9ff; }
-    .download {
-      max-width: 720px;
-      margin: 0 auto;
-      padding: 2.25rem 1.5rem 0;
-    }
-    .download .hero {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1.25rem;
-    }
-    .download h1 { margin-bottom: 0.2rem; }
-    a.btn {
-      display: inline-block;
-      font-weight: 600;
-      padding: 0.85rem 1.5rem;
-      border-radius: 2px;
-      text-decoration: none;
-      background: var(--accent);
-      color: #0a1210;
-      font-size: 1.05rem;
-    }
-    a.btn:hover { filter: brightness(1.08); }
-    a.btn.disabled { opacity: 0.45; pointer-events: none; }
-    a.btn.secondary {
-      background: transparent;
-      color: var(--accent);
-      border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-      font-size: 0.9rem;
-      padding: 0.55rem 1rem;
-    }
-    .dl-meta { color: var(--muted); font-size: 0.85rem; margin-top: 0.5rem; }
-    .dl-steps {
-      margin: 1.1rem 0 0;
-      padding-left: 1.2rem;
-      color: var(--muted);
-      font-size: 0.92rem;
-      line-height: 1.6;
-    }
-    .dl-warn { color: var(--degraded); font-size: 0.85rem; margin-top: 0.85rem; }
-    .dl-alt { margin-top: 1rem; font-size: 0.88rem; color: var(--muted); }
-    .wrap.wide { max-width: 860px; }
-    table.ep { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.6rem; }
-    table.ep th, table.ep td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
-    table.ep th { color: var(--muted); font-weight: 600; }
-    table.ep td.num { text-align: right; font-variant-numeric: tabular-nums; }
-    table.ep tr.pick { cursor: pointer; }
-    table.ep tr.pick:hover td, table.ep tr.sel td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-    @media (max-width: 560px) { .row2 { grid-template-columns: 1fr; } }
-    .hist-wrap { overflow-x: auto; }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/site.css" />
 </head>
 <body>
-  <section class="status-bar" aria-label="Server status">
-    <div class="status-card" tabindex="0">
-      <small>Server</small>
-      <div class="status-row">
-        <span class="dot" id="srvDot"></span>
-        <strong id="srvState">Checking…</strong>
-      </div>
-      <div class="tip" id="srvTip">Checking…</div>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/" aria-label="RAN Online Paladin">
+        <img src="/assets/logo.png" alt="" width="40" height="40" />
+        <span>RAN Online <b>Paladin</b></span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#download">Download</a>
+        <a href="#install">How to install</a>
+      </nav>
     </div>
-    <div class="status-card">
-      <small>Players Online</small>
-      <strong id="playersOnline">—</strong>
-    </div>
-    <div class="status-card">
-      <small>Grand Opening</small>
-      <strong class="countdown" id="grandOpen">Now Live!</strong>
-    </div>
-  </section>
+  </header>
 
-  <section class="download" id="download" aria-label="Download for PC">
-    <div class="panel">
-      <div class="hero">
+  <main>
+    <section class="hero">
+      <div class="container">
         <div>
-          <p class="tag" style="margin-bottom:0.5rem">Windows PC</p>
-          <h2 style="font-size:1.8rem;margin:0">Download RAN Online Paladin</h2>
-          <p class="dl-meta" id="setupMeta">Checking installer…</p>
+          <p class="eyebrow">Mobile &amp; PC</p>
+          <h1>RAN Online<br />Paladin</h1>
+          <p class="lead">Play RAN Online Paladin on Windows or Android. Download the client, create your account in the launcher, and log in.</p>
+          <div class="cta">
+            <a class="btn disabled" id="heroSetup" href="/download/setup" download>Download for Windows</a>
+            <a class="btn ghost" id="heroAndroid" href="/download/android">Download for Android</a>
+          </div>
+          <p class="cta-note" id="heroNote">Checking downloads&hellip;</p>
         </div>
-        <a class="btn disabled" id="setupBtn" href="/download/setup" download>Download Setup</a>
+        <div class="hero-logo">
+          <img src="/assets/logo.png" alt="RAN Online Paladin — Mobile &amp; PC" width="340" height="340" />
+        </div>
       </div>
-      <ol class="dl-steps">
-        <li>Run <code>RAN-Online-Paladin-Setup.exe</code> and keep the default install folder.</li>
-        <li>Open <strong>RAN Online Paladin</strong> from the desktop shortcut (the launcher updates the game, then register or log in there).</li>
-      </ol>
-      <p class="dl-warn">Do not install inside OneDrive or any cloud-synced Documents folder &mdash; the client will crash on the loading screen.</p>
-      <p class="dl-alt">
-        Setup blocked by your browser or Windows SmartScreen? Choose <em>Keep</em> / <em>More info &rarr; Run anyway</em>.
-        Prefer a manual install?
-        <a class="btn secondary" id="archiveBtn" href="/download/client" download>Download .7z archive</a>
-        <span id="archiveMeta"></span>
-      </p>
+    </section>
+
+    <section class="status" aria-label="Server status">
+      <div class="container">
+        <div class="stat" tabindex="0">
+          <small>Server</small>
+          <div class="val"><span class="mark" id="srvDot"></span><strong id="srvState">Checking</strong></div>
+          <div class="tip" id="srvTip">Checking&hellip;</div>
+        </div>
+        <div class="stat">
+          <small>Players online</small>
+          <div class="val"><strong id="playersOnline">&mdash;</strong></div>
+        </div>
+        <div class="stat">
+          <small>Status</small>
+          <div class="val"><strong id="grandOpen">Now live</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="download">
+      <div class="container">
+        <h2>Download</h2>
+        <p class="section-sub">Pick your platform. The game updates itself after the first launch.</p>
+        <div class="platforms">
+          <div class="card">
+            <h3>Windows PC</h3>
+            <p class="meta" id="setupMeta">Checking installer&hellip;</p>
+            <a class="btn disabled" id="setupBtn" href="/download/setup" download>Download Setup</a>
+            <p class="alt">
+              Prefer a manual install?
+              <a id="archiveBtn" href="/download/client" download>Download the .7z archive</a>
+              <span id="archiveMeta"></span>
+            </p>
+          </div>
+          <div class="card">
+            <h3>Android</h3>
+            <p class="meta" id="androidMeta">Checking APK&hellip;</p>
+            <a class="btn" id="androidBtn" href="/download/android" download>Download APK</a>
+            <p class="alt">Allow installs from your browser when Android asks. The app checks for newer versions when it starts.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="install">
+      <div class="container">
+        <h2>How to install (PC)</h2>
+        <p class="section-sub">Three steps from download to login.</p>
+        <ol class="steps">
+          <li><span class="n">01</span><div><h4>Run the installer</h4><p>Open <code>RAN-Online-Paladin-Setup.exe</code> and keep the default install folder.</p></div></li>
+          <li><span class="n">02</span><div><h4>Start the launcher</h4><p>Open <strong>RAN Online Paladin</strong> from the desktop shortcut. It downloads the latest game files.</p></div></li>
+          <li><span class="n">03</span><div><h4>Register and log in</h4><p>Create your account in the launcher, then press Start.</p></div></li>
+        </ol>
+        <p class="notice">Do not install inside OneDrive or any cloud-synced Documents folder &mdash; the client will crash on the loading screen. If your browser or Windows SmartScreen blocks the installer, choose <em>Keep</em>, then <em>More info &rarr; Run anyway</em>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div><img src="/assets/favicon.png" alt="" width="28" height="28" />RAN Online Paladin</div>
+      <div>Account registration and login are done in the game launcher.</div>
     </div>
-  </section>
-
-  <main id="gate" class="wrap">
-    <p class="tag">GM only</p>
-    <h1>RAN Online Paladin</h1>
-    <p class="lead">
-      This console is for GM accounts (UserType ≥ 20). Player registration stays in the launcher.
-    </p>
-    <section class="panel">
-      <h2>Sign in</h2>
-      <form id="loginForm">
-        <label for="username">GM username</label>
-        <input id="username" name="username" autocomplete="username" required maxlength="20" />
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="20" />
-        <div class="actions">
-          <button type="submit">Enter</button>
-        </div>
-        <p class="msg" id="loginMsg" aria-live="polite"></p>
-      </form>
-    </section>
-    <p class="status">Status: <strong id="cfg">…</strong></p>
-  </main>
-
-  <main id="console" class="wrap wide hidden">
-    <p class="tag">E-Points</p>
-    <h1>RAN Online Paladin</h1>
-    <p class="lead">
-      Signed in as <strong id="who">—</strong>. Add E-Points to a character below; every grant is logged.
-    </p>
-    <section class="panel">
-      <h2>Console</h2>
-      <p id="health">Checking API…</p>
-      <div class="actions">
-        <button type="button" class="secondary" id="logoutBtn">Sign out</button>
-      </div>
-    </section>
-    <section class="panel" style="margin-top:1.25rem">
-      <h2>Add E-Points</h2>
-      <p class="dl-meta" style="margin:0 0 0.5rem">Search a character, pick it, enter how many E-Points to add. E-Points are account-wide and show in the Item Mall right away.</p>
-      <form id="epSearchForm">
-        <label for="epQuery">Character name (or account ID)</label>
-        <div style="display:flex;gap:0.5rem">
-          <input id="epQuery" autocomplete="off" maxlength="33" placeholder="e.g. swww">
-          <button type="submit" class="secondary">Search</button>
-        </div>
-      </form>
-      <div class="hist-wrap" id="epResultsWrap" hidden>
-        <table class="ep" id="epResults"><thead><tr><th>Character</th><th>Lv</th><th>Account</th><th class="num">E-Points</th></tr></thead><tbody></tbody></table>
-      </div>
-      <form id="epAddForm" class="hidden">
-        <p class="dl-meta" style="margin:0.9rem 0 0">Adding to: <strong id="epTarget" style="color:var(--accent)"></strong></p>
-        <div class="row2">
-          <div><label for="epAmount">E-Points to add (1 &ndash; 1,000,000)</label><input id="epAmount" type="number" min="1" max="1000000" step="1" required></div>
-          <div><label for="epNote">Note (optional)</label><input id="epNote" maxlength="200" placeholder="e.g. event reward"></div>
-        </div>
-        <div class="actions"><button type="submit" id="epAddBtn">Add E-Points</button></div>
-      </form>
-      <p class="msg" id="epMsg" aria-live="polite"></p>
-    </section>
-    <section class="panel" style="margin-top:1.25rem">
-      <h2>E-Point history</h2>
-      <div style="display:flex;gap:0.5rem;align-items:end">
-        <div style="flex:1"><label for="epHistQ">Filter (character, account or GM)</label><input id="epHistQ" maxlength="33" placeholder="leave empty for latest 100"></div>
-        <button type="button" class="secondary" id="epHistBtn">Refresh</button>
-      </div>
-      <div class="hist-wrap">
-        <table class="ep" id="epHist"><thead><tr><th>Time (PH)</th><th>GM</th><th>Character</th><th>Account</th><th class="num">Added</th><th class="num">Before &rarr; After</th><th>Note</th></tr></thead><tbody></tbody></table>
-      </div>
-      <p class="msg" id="epHistMsg"></p>
-    </section>
-    <p class="status">Session: <strong id="sess">active</strong></p>
-  </main>
+  </footer>
 
   <script>
-    const TOKEN_KEY = "paladin_gm_token";
-    const POLL_MS = 20000;
-    const STATE_LABEL = { online: "Online", degraded: "Partial Outage", offline: "Offline" };
+    const STATE_LABEL = { online: "Online", degraded: "Partial outage", offline: "Offline" };
 
-    function token() {
-      return localStorage.getItem(TOKEN_KEY) || "";
+    function fmtSize(bytes) {
+      if (!bytes) return "";
+      const gb = bytes / 1073741824;
+      return gb >= 1 ? gb.toFixed(2) + " GB" : Math.round(bytes / 1048576) + " MB";
+    }
+    function fmtDate(v) {
+      try { return new Date(v).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); } catch { return ""; }
+    }
+    function phTime(iso) {
+      try { return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "Asia/Manila" }); } catch { return ""; }
     }
 
-    function setToken(t) {
-      if (t) localStorage.setItem(TOKEN_KEY, t);
-      else localStorage.removeItem(TOKEN_KEY);
-    }
-
-    function showGate(msg) {
-      document.getElementById("gate").classList.remove("hidden");
-      document.getElementById("console").classList.add("hidden");
-      if (msg) document.getElementById("loginMsg").textContent = msg;
-    }
-
-    function showConsole(me) {
-      document.getElementById("gate").classList.add("hidden");
-      document.getElementById("console").classList.remove("hidden");
-      document.getElementById("who").textContent = me.username + " (type " + me.userType + ")";
-      if (typeof loadHistory === "function") loadHistory();
-    }
-
-    function formatPhTime(iso) {
-      try {
-        return new Date(iso).toLocaleTimeString("en-US", {
-          hour: "numeric",
-          minute: "2-digit",
-          second: "2-digit",
-          timeZone: "Asia/Manila",
-        });
-      } catch {
-        return "";
-      }
-    }
-
-    function renderServerStatus(status) {
-      const state = (status && status.state) || "offline";
-      const label = STATE_LABEL[state] || "Offline";
-      const dot = document.getElementById("srvDot");
-      const strong = document.getElementById("srvState");
-      const tip = document.getElementById("srvTip");
-      const players = document.getElementById("playersOnline");
-      dot.className = "dot " + state;
-      strong.textContent = label;
-      const lines = (status && status.servers && status.servers.length)
-        ? status.servers.map((s) => s.name + ": " + (s.up ? "up" : "down"))
+    function renderServerStatus(s) {
+      const state = (s && s.state) || "offline";
+      document.getElementById("srvDot").className = "mark " + state;
+      document.getElementById("srvState").textContent = STATE_LABEL[state] || "Offline";
+      const lines = (s && s.servers && s.servers.length)
+        ? s.servers.map((x) => x.name + ": " + (x.up ? "up" : "down"))
         : ["No status yet"];
-      const at = status && status.checkedAt ? "Checked " + formatPhTime(status.checkedAt) + " (PH time)" : "";
-      tip.textContent = lines.concat(at ? [at] : []).join("\n");
-      if (status && status.online && state !== "offline") {
-        players.textContent = String(Number(status.playersOnline) || 0);
-      } else {
-        players.textContent = "—";
-      }
+      if (s && s.checkedAt) lines.push("Checked " + phTime(s.checkedAt) + " (PH time)");
+      document.getElementById("srvTip").textContent = lines.join("\n");
+      document.getElementById("playersOnline").textContent =
+        (s && s.online && state !== "offline") ? String(Number(s.playersOnline) || 0) : "\u2014";
     }
-
     async function refreshServerStatus() {
       try {
-        const r = await fetch("/api/status", { cache: "no-store" });
-        const j = await r.json();
-        renderServerStatus(j);
+        renderServerStatus(await fetch("/api/status", { cache: "no-store" }).then((r) => r.json()));
       } catch {
         renderServerStatus({ state: "offline", online: false, playersOnline: 0, servers: [], checkedAt: new Date().toISOString() });
       }
     }
 
-    async function refreshHealth() {
-      try {
-        const j = await fetch("/api/health").then((r) => r.json());
-        document.getElementById("cfg").textContent = j.launcherApiConfigured
-          ? "launcher API ready"
-          : "waiting for LAUNCHER_API_BASE";
-        const health = document.getElementById("health");
-        if (health) {
-          health.textContent = j.gameApiConfigured
-            ? "Game API credentials are configured."
-            : "Site is up. Set GAME_API_BASE and HMAC keys on Render to enable packages.";
-        }
-      } catch {
-        document.getElementById("cfg").textContent = "offline";
-      }
-    }
-
-    async function trySession() {
-      const t = token();
-      if (!t) {
-        showGate("");
-        return;
-      }
-      try {
-        const r = await fetch("/api/gm/me", {
-          headers: { Authorization: "Bearer " + t },
-        });
-        const j = await r.json();
-        if (!r.ok || !j.ok) {
-          setToken("");
-          showGate("");
-          return;
-        }
-        showConsole(j);
-      } catch {
-        showGate("");
-      }
-    }
-
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById("loginMsg");
-      msg.textContent = "";
-      msg.classList.remove("ok");
-      const username = document.getElementById("username").value.trim();
-      const password = document.getElementById("password").value;
-      try {
-        const r = await fetch("/api/gm/login", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ username, password }),
-        });
-        const j = await r.json();
-        if (!r.ok || !j.ok) {
-          msg.textContent = (j && j.error) || "Login failed.";
-          return;
-        }
-        setToken(j.token);
-        msg.classList.add("ok");
-        msg.textContent = "Signed in.";
-        showConsole(j);
-        refreshHealth();
-      } catch {
-        msg.textContent = "Could not reach the site.";
-      }
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      setToken("");
-      document.getElementById("password").value = "";
-      showGate("Signed out.");
-    });
-
-
-    // ---- GM E-Points ----
-    const nf = new Intl.NumberFormat("en-US");
-    let epPick = null;
-    function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-    async function gmFetch(url, opts) {
-      const o = opts || {};
-      o.headers = Object.assign({ Authorization: "Bearer " + token() }, o.headers || {});
-      const r = await fetch(url, o);
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 401) { setToken(""); showGate((j && j.error) || "Please sign in again."); }
-      return { ok: r.ok && j.ok !== false, j };
-    }
-    function phTime(iso) {
-      try { return new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return iso; }
-    }
-    async function loadHistory() {
-      const msg = document.getElementById("epHistMsg");
-      msg.textContent = "";
-      const q = document.getElementById("epHistQ").value.trim();
-      const { ok, j } = await gmFetch("/api/gm/ep/history?limit=100&q=" + encodeURIComponent(q));
-      const tb = document.querySelector("#epHist tbody");
-      if (!ok) { msg.textContent = (j && j.error) || "Could not load history."; return; }
-      tb.innerHTML = (j.rows || []).map((r) =>
-        "<tr><td>" + esc(phTime(r.at)) + "</td><td>" + esc(r.gm) + "</td><td>" + esc(r.chaName) + "</td><td>" + esc(r.userId) +
-        '</td><td class="num">+' + nf.format(r.amount) + '</td><td class="num">' + nf.format(r.before) + " &rarr; " + nf.format(r.after) +
-        "</td><td>" + esc(r.note) + "</td></tr>").join("") || '<tr><td colspan="7">No E-Points added yet.</td></tr>';
-    }
-    document.getElementById("epHistBtn").addEventListener("click", loadHistory);
-    document.getElementById("epSearchForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById("epMsg");
-      msg.classList.remove("ok"); msg.textContent = "";
-      const q = document.getElementById("epQuery").value.trim();
-      if (q.length < 2) { msg.textContent = "Type at least 2 characters."; return; }
-      const { ok, j } = await gmFetch("/api/gm/ep/lookup?q=" + encodeURIComponent(q));
-      if (!ok) { msg.textContent = (j && j.error) || "Search failed."; return; }
-      const rows = j.rows || [];
-      const wrap = document.getElementById("epResultsWrap");
-      const tb = document.querySelector("#epResults tbody");
-      epPick = null;
-      document.getElementById("epAddForm").classList.add("hidden");
-      wrap.hidden = false;
-      tb.innerHTML = rows.map((r, i) =>
-        '<tr class="pick" data-i="' + i + '"><td>' + esc(r.chaName) + "</td><td>" + esc(r.level) + "</td><td>" + esc(r.userId) +
-        '</td><td class="num">' + nf.format(r.ep) + "</td></tr>").join("") || '<tr><td colspan="4">No character found.</td></tr>';
-      tb.onclick = (ev) => {
-        const tr = ev.target.closest("tr.pick"); if (!tr) return;
-        tb.querySelectorAll("tr").forEach((x) => x.classList.remove("sel")); tr.classList.add("sel");
-        epPick = rows[Number(tr.dataset.i)];
-        document.getElementById("epTarget").textContent = epPick.chaName + " (" + epPick.userId + ") \u2014 now " + nf.format(epPick.ep) + " EP";
-        document.getElementById("epAddForm").classList.remove("hidden");
-        document.getElementById("epAmount").focus();
-      };
-    });
-    document.getElementById("epAddForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById("epMsg");
-      msg.classList.remove("ok"); msg.textContent = "";
-      if (!epPick) { msg.textContent = "Pick a character first."; return; }
-      const amount = Number(document.getElementById("epAmount").value);
-      if (!Number.isInteger(amount) || amount < 1 || amount > 1000000) { msg.textContent = "Amount must be 1 to 1,000,000."; return; }
-      if (!confirm("Add " + nf.format(amount) + " E-Points to " + epPick.chaName + " (" + epPick.userId + ")?")) return;
-      const btn = document.getElementById("epAddBtn"); btn.disabled = true;
-      const { ok, j } = await gmFetch("/api/gm/ep/add", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chaNum: epPick.chaNum, amount, note: document.getElementById("epNote").value.trim() }),
-      });
-      btn.disabled = false;
-      if (!ok) { msg.textContent = (j && j.error) || "Could not add E-Points."; return; }
-      msg.classList.add("ok");
-      msg.textContent = "Added " + nf.format(j.amount) + " EP to " + j.chaName + " (" + j.userId + "): " + nf.format(j.before) + " \u2192 " + nf.format(j.after) + ".";
-      epPick.ep = j.after;
-      document.getElementById("epTarget").textContent = epPick.chaName + " (" + epPick.userId + ") \u2014 now " + nf.format(j.after) + " EP";
-      document.getElementById("epAmount").value = ""; document.getElementById("epNote").value = "";
-      loadHistory();
-    });
-
-    function fmtSize(bytes) {
-      if (!bytes) return "";
-      const gb = bytes / (1024 * 1024 * 1024);
-      return gb >= 1 ? gb.toFixed(2) + " GB" : (bytes / (1024 * 1024)).toFixed(0) + " MB";
-    }
-
-    async function refreshDownload() {
-      const meta = document.getElementById("setupMeta");
-      const btn = document.getElementById("setupBtn");
-      const aMeta = document.getElementById("archiveMeta");
+    async function refreshDownloads() {
+      const setupBtn = document.getElementById("setupBtn");
+      const heroSetup = document.getElementById("heroSetup");
+      const note = document.getElementById("heroNote");
       try {
         const j = await fetch("/api/download", { cache: "no-store" }).then((r) => r.json());
         const s = j.setup || {};
         if (s.available) {
-          btn.classList.remove("disabled");
-          const when = s.modified ? " · updated " + new Date(s.modified).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
-          meta.textContent = "Setup.exe · " + fmtSize(s.bytes) + when + " · Windows 10/11";
+          setupBtn.classList.remove("disabled");
+          heroSetup.classList.remove("disabled");
+          document.getElementById("setupMeta").textContent =
+            "Setup.exe \u00b7 " + fmtSize(s.bytes) + (s.modified ? " \u00b7 updated " + fmtDate(s.modified) : "") + " \u00b7 Windows 10/11";
+          note.textContent = "Windows 10/11 installer " + fmtSize(s.bytes) + ". Android APK also available.";
         } else {
-          btn.classList.add("disabled");
-          meta.textContent = "Installer is temporarily unavailable. Please try again shortly.";
+          document.getElementById("setupMeta").textContent = "The installer is temporarily unavailable. Please try again shortly.";
+          note.textContent = "The Windows installer is temporarily unavailable.";
         }
         const a = j.archive || {};
-        if (a.available) aMeta.textContent = "(" + fmtSize(a.bytes) + ")";
+        if (a.available) document.getElementById("archiveMeta").textContent = "(" + fmtSize(a.bytes) + ")";
+        const m = j.android || {};
+        if (m.available) {
+          document.getElementById("androidMeta").textContent =
+            "Build " + m.build + " \u00b7 " + fmtSize(m.bytes) + " \u00b7 Android";
+        } else {
+          document.getElementById("androidMeta").textContent = "Android build is temporarily unavailable.";
+          document.getElementById("androidBtn").classList.add("disabled");
+          document.getElementById("heroAndroid").classList.add("disabled");
+        }
       } catch {
-        // Keep the link usable even if the status probe fails.
-        btn.classList.remove("disabled");
-        meta.textContent = "Setup.exe · Windows 10/11";
+        setupBtn.classList.remove("disabled");
+        heroSetup.classList.remove("disabled");
+        document.getElementById("setupMeta").textContent = "Setup.exe \u00b7 Windows 10/11";
+        document.getElementById("androidMeta").textContent = "Android";
+        note.textContent = "";
       }
     }
 
-    refreshDownload();
-    refreshHealth();
+    refreshDownloads();
     refreshServerStatus();
-    setInterval(refreshServerStatus, POLL_MS);
-    trySession();
+    setInterval(refreshServerStatus, 20000);
   </script>
 </body>
 </html>

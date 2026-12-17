@@ -28,6 +28,37 @@ const KEY_SECRET = process.env.RAN_KEY_SECRET || "";
 const GM_SECRET = process.env.GM_SESSION_SECRET || process.env.RAN_KEY_SECRET || "paladin-gm-dev-only";
 const GM_TTL_SEC = 12 * 60 * 60;
 
+/**
+ * Two surfaces, one service:
+ *   ranpaladin.site / www       — public site (downloads, server status, launcher API)
+ *   credential.ranpaladin.site  — GM console (login + E-Points). GM routes answer 404 on every other host.
+ */
+const GM_HOSTS = (process.env.GM_HOSTS || "credential.ranpaladin.site,credential.paladin.site,gm.localhost")
+  .split(",")
+  .map((h) => h.trim().toLowerCase())
+  .filter(Boolean);
+
+function isGmHost(req) {
+  const host = String(req.headers.host || "").toLowerCase().replace(/:\d+$/, "");
+  return GM_HOSTS.includes(host);
+}
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "same-origin");
+  if (isGmHost(req)) {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  }
+  next();
+});
+
+app.use(["/api/gm", "/api/packages", "/api/orders"], (req, res, next) => {
+  if (isGmHost(req)) return next();
+  res.status(404).json({ ok: false, error: "Not found." });
+});
+
 app.use(express.json({ limit: "64kb" }));
 app.use(express.static(path.join(__dirname, "public"), { index: false }));
 
@@ -217,17 +248,50 @@ async function headInfo(url, name) {
 app.get("/api/download", async (_req, res) => {
   const now = Date.now();
   if (!dlCache.body || now - dlCache.at > DL_TTL_MS) {
-    const [setup, archive] = await Promise.all([
+    const [setup, archive, android] = await Promise.all([
       headInfo(SETUP_URL, SETUP_FILE),
       headInfo(ARCHIVE_URL, ARCHIVE_FILE),
+      androidInfo(),
     ]);
-    dlCache = { at: now, body: { ok: true, setup, archive, checkedAt: new Date().toISOString() } };
+    dlCache = { at: now, body: { ok: true, setup, archive, android, checkedAt: new Date().toISOString() } };
   }
   res.json(dlCache.body);
 });
 
+/** Android APK: the published build is described by patch\www\mobile\app-version.json on the Contabo patch host. */
+const MOBILE_BASE = (process.env.MOBILE_BASE || "https://patch.ranpaladin.site/patch/mobile").replace(/\/$/, "");
+async function androidInfo() {
+  const info = { available: false, build: 0, bytes: 0, url: "", name: "" };
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch(MOBILE_BASE + "/app-version.json", { signal: ctl.signal, cache: "no-store" });
+    clearTimeout(t);
+    if (!r.ok) return info;
+    const a = (await r.json()).android || {};
+    const file = String(a.apk || "").split("/").pop();
+    if (!/^RAN-Online-Paladin-b\d+\.apk$/.test(file)) return info;
+    info.build = Number(a.build) || 0;
+    info.name = file;
+    info.url = `${MOBILE_BASE}/app/${file}`;
+    info.bytes = Number(a.size) || 0;
+    info.available = true;
+  } catch {
+    /* leave unavailable */
+  }
+  return info;
+}
+
 app.get("/download/setup", (_req, res) => res.redirect(302, SETUP_URL));
 app.get("/download/client", (_req, res) => res.redirect(302, ARCHIVE_URL));
+app.get("/download/android", async (_req, res) => {
+  const a = await androidInfo();
+  if (!a.available) {
+    res.status(503).type("text").send("The Android build is temporarily unavailable. Please try again shortly.");
+    return;
+  }
+  res.redirect(302, a.url);
+});
 
 app.post("/api/launcher/register", async (req, res) => {
   try {
@@ -386,7 +450,11 @@ app.post("/api/orders", async (req, res) => {
   }
 });
 
-app.get("*", (_req, res) => {
+app.get("*", (req, res) => {
+  if (isGmHost(req)) {
+    res.sendFile(path.join(__dirname, "private", "gm.html"));
+    return;
+  }
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
