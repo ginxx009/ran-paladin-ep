@@ -24,6 +24,11 @@
     .card + .card { margin-top: 1.5rem; }
     .card h2 { font-size: 1.4rem; margin-bottom: 0.25rem; }
     .card .hint { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.88rem; }
+    .card.live { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
+    .card.live .stat { padding: 1.25rem 1.5rem; }
+    .card.live .stat:first-child { padding-left: 1.5rem; }
+    .card.live .stat strong { font-size: 1.9rem; }
+    @media (max-width: 640px) { .card.live { grid-template-columns: 1fr; } .card.live .stat { border-left: 0; border-top: 1px solid var(--line); } .card.live .stat:first-child { border-top: 0; } }
     .target { margin: 1.25rem 0 0; font-size: 0.92rem; color: var(--muted); }
     .target strong { color: var(--gold-hi); font-weight: 600; }
   </style>
@@ -63,6 +68,12 @@
         </div>
         <button type="button" class="btn ghost" id="logoutBtn">Sign out</button>
       </div>
+
+      <section class="card live">
+        <div class="stat"><small>Players online</small><div class="val"><strong id="playersOnline">&mdash;</strong></div></div>
+        <div class="stat"><small>Server</small><div class="val"><span class="mark" id="srvDot"></span><strong id="srvState">Checking</strong></div></div>
+        <div class="stat"><small>Last checked (PH)</small><div class="val"><strong id="srvChecked">&mdash;</strong></div></div>
+      </section>
 
       <section class="card">
         <h2>Add E-Points</h2>
@@ -123,6 +134,22 @@
       $("console").classList.remove("hidden");
       $("who").textContent = me.username;
       loadHistory();
+      loadLive();
+      clearInterval(liveTimer);
+      liveTimer = setInterval(loadLive, 20000);
+    }
+
+    let liveTimer = null;
+    const STATE_LABEL = { online: "Online", degraded: "Partial outage", offline: "Offline" };
+    async function loadLive() {
+      if (!token()) return;
+      const { ok, j } = await gmFetch("/api/gm/status");
+      if (!ok) return;
+      const state = j.state || "offline";
+      $("srvDot").className = "mark " + state;
+      $("srvState").textContent = STATE_LABEL[state] || "Offline";
+      $("playersOnline").textContent = (j.online && state !== "offline") ? nf.format(Number(j.playersOnline) || 0) : "\u2014";
+      try { $("srvChecked").textContent = new Date(j.checkedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "Asia/Manila" }); } catch { /* keep */ }
     }
 
     async function gmFetch(url, opts) {
@@ -167,6 +194,7 @@
 
     $("logoutBtn").addEventListener("click", () => {
       setToken("");
+      clearInterval(liveTimer);
       $("password").value = "";
       showGate("Signed out.");
     });

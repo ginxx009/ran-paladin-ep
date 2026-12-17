@@ -185,37 +185,46 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-/** Public server status (Login/Session/Agent/Game World) — Catalyst-compatible shape. */
-app.get("/api/status", async (_req, res) => {
+/** Server status (Login/Session/Agent/Game World). The player count is GM-only: see /api/gm/status. */
+async function fetchStatus(includePlayers) {
   const empty = {
     state: "offline",
     online: false,
-    playersOnline: 0,
     servers: [],
     checkedAt: new Date().toISOString(),
     maintenance: null,
   };
+  if (includePlayers) empty.playersOnline = 0;
   try {
-    if (!LAUNCHER_BASE) {
-      res.status(200).json(empty);
-      return;
-    }
+    if (!LAUNCHER_BASE) return empty;
     const { status, json } = await launcherProxy("GET", "/api/status");
     if (status >= 200 && status < 300 && json && typeof json === "object") {
-      res.status(200).json({
+      const out = {
         state: json.state || "offline",
         online: Boolean(json.online),
-        playersOnline: Number(json.playersOnline) || 0,
         servers: Array.isArray(json.servers) ? json.servers : [],
         checkedAt: json.checkedAt || new Date().toISOString(),
         maintenance: json.maintenance || null,
-      });
-      return;
+      };
+      if (includePlayers) out.playersOnline = Number(json.playersOnline) || 0;
+      return out;
     }
-    res.status(200).json(empty);
   } catch {
-    res.status(200).json(empty);
+    /* fall through */
   }
+  return empty;
+}
+
+app.get("/api/status", async (_req, res) => {
+  res.status(200).json(await fetchStatus(false));
+});
+
+app.get("/api/gm/status", async (req, res) => {
+  if (!gmFromReq(req)) {
+    res.status(401).json({ ok: false, error: "GM login required." });
+    return;
+  }
+  res.status(200).json(await fetchStatus(true));
 });
 
 /** Public PC installer links (hosted on the Paladin Contabo IIS /download/ folder). */

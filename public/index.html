@@ -57,10 +57,6 @@
           <div class="tip" id="srvTip">Checking&hellip;</div>
         </div>
         <div class="stat">
-          <small>Players online</small>
-          <div class="val"><strong id="playersOnline">&mdash;</strong></div>
-        </div>
-        <div class="stat">
           <small>Status</small>
           <div class="val"><strong id="grandOpen">Now live</strong></div>
         </div>
@@ -137,14 +133,12 @@
         : ["No status yet"];
       if (s && s.checkedAt) lines.push("Checked " + phTime(s.checkedAt) + " (PH time)");
       document.getElementById("srvTip").textContent = lines.join("\n");
-      document.getElementById("playersOnline").textContent =
-        (s && s.online && state !== "offline") ? String(Number(s.playersOnline) || 0) : "\u2014";
     }
     async function refreshServerStatus() {
       try {
         renderServerStatus(await fetch("/api/status", { cache: "no-store" }).then((r) => r.json()));
       } catch {
-        renderServerStatus({ state: "offline", online: false, playersOnline: 0, servers: [], checkedAt: new Date().toISOString() });
+        renderServerStatus({ state: "offline", online: false, servers: [], checkedAt: new Date().toISOString() });
       }
     }
 
