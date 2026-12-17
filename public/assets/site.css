@@ -151,6 +151,20 @@ h2 {
   margin-top: 1.75rem; padding: 1rem 1.25rem; border: 1px solid var(--line);
   border-left: 3px solid var(--warn); background: var(--surface); font-size: 0.9rem; color: #cfcabd;
 }
+/* Top up (payment QR) */
+.pay { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+.pay-qr { background: #fff; border-radius: 4px; padding: 0.5rem; width: 100%; }
+.pay-qr img { width: 100%; height: auto; }
+.pay-info h3 {
+  font-family: var(--head); font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.1em; font-size: 1.4rem; margin: 0 0 1rem; color: var(--gold-hi);
+}
+.pay-steps { margin: 0; padding-left: 1.2rem; color: #cfcabd; display: grid; gap: 0.55rem; font-size: 0.95rem; }
+@media (max-width: 760px) {
+  .pay { grid-template-columns: 1fr; gap: 1.5rem; }
+  .pay-qr { margin-inline: auto; }
+}
+
 code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.85em; background: var(--surface-2); padding: 0.12em 0.4em; border-radius: 2px; }
 
 footer { border-top: 1px solid var(--line); padding: 2rem 0 3rem; color: var(--muted); font-size: 0.85rem; }
