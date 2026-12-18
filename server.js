@@ -431,6 +431,17 @@ app.post("/api/gm/ep/add", (req, res) => {
   });
 });
 
+app.get("/api/gm/mobile/version", (req, res) => gmEp(req, res, "GET", "/api/gm/mobile/version"));
+
+app.post("/api/gm/mobile/version", (req, res) => {
+  const b = req.body || {};
+  gmEp(req, res, "POST", "/api/gm/mobile/version", {
+    minBuild: b.minBuild,
+    enforcement: b.enforcement,
+    notes: b.notes,
+  });
+});
+
 app.get("/api/gm/player/lookup", (req, res) =>
   gmEp(req, res, "GET", "/api/gm/player/lookup?q=" + encodeURIComponent(String(req.query.q || "")))
 );

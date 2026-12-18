@@ -143,6 +143,32 @@
       </section>
 
       <section class="card">
+        <h2>Android APK gate</h2>
+        <p class="hint">Temporary: set <strong>min build</strong> to the newest APK build number so older sideload APKs must update (hard quit). Published build/APK URL stay as shipped; this only raises the floor.</p>
+        <div class="acct-meta" id="apkMeta">Published build <strong id="apkBuild">—</strong> · min <strong id="apkMin">—</strong> · <span id="apkEnf" class="pill">—</span></div>
+        <form id="apkForm">
+          <div class="row2">
+            <div><label for="apkMinBuild">Minimum build (players below this cannot play)</label><input id="apkMinBuild" type="number" min="0" max="99999" step="1" required /></div>
+            <div>
+              <label for="apkEnforcement">Enforcement</label>
+              <select id="apkEnforcement">
+                <option value="soft">soft (Update / Later when outdated)</option>
+                <option value="hard">hard (Update / Quit always when outdated)</option>
+              </select>
+            </div>
+          </div>
+          <label for="apkNotes">Gate notes (optional, shown on the phone)</label>
+          <input id="apkNotes" maxlength="200" />
+          <div class="actions">
+            <button type="button" class="btn ghost" id="apkRefreshBtn">Refresh</button>
+            <button type="button" class="btn ghost" id="apkRequireLatestBtn">Require latest</button>
+            <button type="submit" class="btn" id="apkSaveBtn">Save gate</button>
+          </div>
+        </form>
+        <p class="msg" id="apkMsg" aria-live="polite"></p>
+      </section>
+
+      <section class="card">
         <h2>History</h2>
         <p class="hint">Every grant is logged with the GM, character, amount and balance change.</p>
         <div class="inline" style="align-items:flex-end">
@@ -179,9 +205,54 @@
       loadHistory();
       loadPlayerList(1);
       loadLive();
+      loadApkGate();
       clearInterval(liveTimer);
       liveTimer = setInterval(loadLive, 20000);
     }
+
+    function paintApkGate(j) {
+      $("apkBuild").textContent = j.build != null ? j.build : "—";
+      $("apkMin").textContent = j.minBuild != null ? j.minBuild : "—";
+      $("apkMinBuild").value = j.minBuild != null ? j.minBuild : 0;
+      $("apkEnforcement").value = j.enforcement === "hard" ? "hard" : "soft";
+      $("apkNotes").value = j.notes || "";
+      const pill = $("apkEnf");
+      pill.textContent = j.enforcement || "—";
+      pill.className = "pill " + (j.enforcement === "hard" ? "bad" : "on");
+    }
+
+    async function loadApkGate() {
+      if (!token()) return;
+      const { ok, j } = await gmFetch("/api/gm/mobile/version");
+      if (!ok) { $("apkMsg").textContent = (j && j.error) || "Could not load APK gate."; return; }
+      paintApkGate(j);
+      $("apkMsg").textContent = "";
+    }
+
+    $("apkRefreshBtn").addEventListener("click", () => loadApkGate());
+    $("apkRequireLatestBtn").addEventListener("click", () => {
+      const b = Number($("apkBuild").textContent);
+      if (!Number.isFinite(b) || b < 1) { $("apkMsg").textContent = "Load the gate first."; return; }
+      $("apkMinBuild").value = b;
+      $("apkEnforcement").value = "hard";
+      $("apkMsg").textContent = "Set min build to " + b + " + hard. Tap Save gate to apply.";
+    });
+    $("apkForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("apkMsg").textContent = "Saving…";
+      const { ok, j } = await gmFetch("/api/gm/mobile/version", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          minBuild: Number($("apkMinBuild").value),
+          enforcement: $("apkEnforcement").value,
+          notes: $("apkNotes").value,
+        }),
+      });
+      if (!ok) { $("apkMsg").textContent = (j && j.error) || "Save failed."; return; }
+      paintApkGate(j);
+      $("apkMsg").textContent = "Saved. Old APKs below build " + j.minBuild + " will be blocked on next launch.";
+    });
 
     let liveTimer = null;
     const STATE_LABEL = { online: "Online", degraded: "Partial outage", offline: "Offline" };
