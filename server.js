@@ -442,6 +442,17 @@ app.post("/api/gm/mobile/version", (req, res) => {
   });
 });
 
+app.get("/api/gm/ipban", (req, res) => gmEp(req, res, "GET", "/api/gm/ipban"));
+
+app.post("/api/gm/ipban", (req, res) => {
+  const b = req.body || {};
+  gmEp(req, res, "POST", "/api/gm/ipban", {
+    action: b.action,
+    ip: b.ip,
+    reason: String(b.reason || "").slice(0, 200),
+  });
+});
+
 app.get("/api/gm/player/lookup", (req, res) =>
   gmEp(req, res, "GET", "/api/gm/player/lookup?q=" + encodeURIComponent(String(req.query.q || "")))
 );

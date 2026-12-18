@@ -169,6 +169,25 @@
       </section>
 
       <section class="card">
+        <h2>IP ban</h2>
+        <p class="hint">Blocks that IPv4 from connecting (Login / Session). Uses the same <code>IPFilter.cfg</code> list as the server console. Do not ban the game server IP. Player lookup shows last IP — use <em>Ban IP</em> there when you have a match.</p>
+        <form id="ipBanForm">
+          <div class="row2">
+            <div><label for="ipBanIp">IPv4 address</label><input id="ipBanIp" type="text" maxlength="45" placeholder="1.2.3.4" required pattern="^(?:(?:25[0-5]|2[0-4]\d|[01]?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d?\d)$" /></div>
+            <div><label for="ipBanReason">Reason (optional)</label><input id="ipBanReason" maxlength="200" placeholder="cheating / harassment" /></div>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn ghost" id="ipBanRefreshBtn">Refresh list</button>
+            <button type="submit" class="btn" id="ipBanAddBtn">Ban IP</button>
+          </div>
+        </form>
+        <p class="msg" id="ipBanMsg" aria-live="polite"></p>
+        <div class="scroll-x" style="margin-top:0.75rem">
+          <table class="data" id="ipBanTable"><thead><tr><th>Blocked IP</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </section>
+
+      <section class="card">
         <h2>History</h2>
         <p class="hint">Every grant is logged with the GM, character, amount and balance change.</p>
         <div class="inline" style="align-items:flex-end">
@@ -206,6 +225,7 @@
       loadPlayerList(1);
       loadLive();
       loadApkGate();
+      loadIpBanList();
       clearInterval(liveTimer);
       liveTimer = setInterval(loadLive, 20000);
     }
@@ -254,6 +274,50 @@
       $("apkMsg").textContent = j.minBuild > 0
         ? "Saved. Only build " + j.minBuild + "+ can play (hard block on next launch)."
         : "Saved. Min build cleared (0) — soft/hard enforcement applies only to outdated vs published build.";
+    });
+
+    function paintIpBanList(blocks) {
+      const tb = document.querySelector("#ipBanTable tbody");
+      const rows = blocks || [];
+      tb.innerHTML = rows.length
+        ? rows.map((b) =>
+            "<tr><td><code>" + esc(b.ip) + "</code></td><td>" +
+            '<button type="button" class="btn ghost ip-unban" data-ip="' + esc(b.ip) + '">Unban</button></td></tr>'
+          ).join("")
+        : '<tr><td colspan="2">No IPs banned yet.</td></tr>';
+      tb.querySelectorAll(".ip-unban").forEach((btn) => {
+        btn.addEventListener("click", () => banIp(btn.getAttribute("data-ip"), "", "remove"));
+      });
+    }
+
+    async function loadIpBanList() {
+      if (!token()) return;
+      const { ok, j } = await gmFetch("/api/gm/ipban");
+      if (!ok) { $("ipBanMsg").textContent = (j && j.error) || "Could not load IP ban list."; return; }
+      paintIpBanList(j.blocks);
+      $("ipBanMsg").textContent = "";
+    }
+
+    async function banIp(ip, reason, action) {
+      const msg = $("ipBanMsg");
+      msg.classList.remove("ok");
+      msg.textContent = action === "remove" ? "Unbanning…" : "Banning…";
+      const { ok, j } = await gmFetch("/api/gm/ipban", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: action || "add", ip: ip, reason: reason || "" }),
+      });
+      if (!ok) { msg.textContent = (j && j.error) || "IP ban failed."; return; }
+      paintIpBanList(j.blocks);
+      msg.classList.add("ok");
+      msg.textContent = j.message || "Done.";
+    }
+
+    $("ipBanRefreshBtn").addEventListener("click", () => loadIpBanList());
+    $("ipBanForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await banIp($("ipBanIp").value.trim(), $("ipBanReason").value.trim(), "add");
+      if ($("ipBanMsg").classList.contains("ok")) $("ipBanIp").value = "";
     });
 
     let liveTimer = null;
@@ -380,11 +444,26 @@
           "<span>Locker gold <strong>" + nf.format(a.lockerGold) + "</strong></span>" +
           "<span>Last IP <strong>" + esc(a.lastLoginIp || "—") + "</strong>" +
           (a.lastLoginAt ? " <span>(" + esc(isoPh(a.lastLoginAt)) + ")</span>" : "") +
-          "</span></div>" +
+          "</span>" +
+          (a.lastLoginIp
+            ? ' <button type="button" class="btn ghost ban-ip-btn" data-ip="' + esc(a.lastLoginIp) + '" data-user="' + esc(a.userId) + '">Ban IP</button>'
+            : "") +
+          "</div>" +
           (a.recentIps ? '<p class="hint" style="margin:0 0 0.75rem">Recent IPs: ' + esc(a.recentIps) + "</p>" : "") +
           '<div class="scroll-x"><table class="data"><thead><tr><th class="num">ChaNum</th><th>Name</th><th class="num">Lv</th><th>School</th><th class="num">Class</th><th class="num">RB</th><th class="num">Gold</th><th>Status</th><th>Deleted</th></tr></thead><tbody>' +
           rows + "</tbody></table></div></div>";
       }).join("");
+      box.querySelectorAll(".ban-ip-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const ip = btn.getAttribute("data-ip");
+          const user = btn.getAttribute("data-user") || "";
+          if (!ip || !window.confirm("Ban IP " + ip + (user ? " (account " + user + ")" : "") + "?")) return;
+          $("ipBanIp").value = ip;
+          $("ipBanReason").value = user ? ("from account " + user) : "";
+          await banIp(ip, $("ipBanReason").value, "add");
+          document.getElementById("ipBanForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+      });
       box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
