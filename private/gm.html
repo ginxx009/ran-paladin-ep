@@ -31,6 +31,14 @@
     @media (max-width: 640px) { .card.live { grid-template-columns: 1fr; } .card.live .stat { border-left: 0; border-top: 1px solid var(--line); } .card.live .stat:first-child { border-top: 0; } }
     .target { margin: 1.25rem 0 0; font-size: 0.92rem; color: var(--muted); }
     .target strong { color: var(--gold-hi); font-weight: 600; }
+    .acct-block { border-top: 1px solid var(--line); padding: 1rem 0 0.25rem; margin-top: 1rem; }
+    .acct-block:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+    .acct-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin: 0.35rem 0 0.75rem; color: var(--muted); font-size: 0.88rem; }
+    .acct-meta strong { color: var(--text); font-weight: 600; }
+    .pill { display: inline-block; padding: 0.1rem 0.45rem; border: 1px solid var(--line); border-radius: 3px; font-size: 0.75rem; letter-spacing: 0.02em; }
+    .pill.on { color: #7dcea0; border-color: #2d6a4f; }
+    .pill.off { color: var(--muted); }
+    .pill.bad { color: #e07a7a; border-color: #7a3030; }
   </style>
 </head>
 <body>
@@ -63,7 +71,7 @@
     <div class="container">
       <div class="topline">
         <div>
-          <h1>E-Points</h1>
+          <h1>GM console</h1>
           <p class="who">Signed in as <strong id="who">&mdash;</strong></p>
         </div>
         <button type="button" class="btn ghost" id="logoutBtn">Sign out</button>
@@ -73,6 +81,20 @@
         <div class="stat"><small>Players online</small><div class="val"><strong id="playersOnline">&mdash;</strong></div></div>
         <div class="stat"><small>Server</small><div class="val"><span class="mark" id="srvDot"></span><strong id="srvState">Checking</strong></div></div>
         <div class="stat"><small>Last checked (PH)</small><div class="val"><strong id="srvChecked">&mdash;</strong></div></div>
+      </section>
+
+      <section class="card">
+        <h2>Player lookup</h2>
+        <p class="hint">Search by character name or account ID. Shows accounts, characters, gold, E-Points and login IPs.</p>
+        <form id="playerSearchForm">
+          <label for="playerQuery">Character name or account ID</label>
+          <div class="inline">
+            <input id="playerQuery" autocomplete="off" maxlength="33" />
+            <button type="submit" class="btn ghost">Search</button>
+          </div>
+        </form>
+        <p class="msg" id="playerMsg" aria-live="polite"></p>
+        <div id="playerResults" hidden></div>
       </section>
 
       <section class="card">
@@ -211,6 +233,56 @@
         "</td><td>" + esc(r.note) + "</td></tr>").join("") || '<tr><td colspan="7">No E-Points added yet.</td></tr>';
     }
     $("epHistBtn").addEventListener("click", loadHistory);
+
+    const SCHOOL = { 0: "SG", 1: "MP", 2: "PH" };
+    function schoolLabel(n) { return SCHOOL[n] || String(n); }
+    function ynPill(on, onText, offText) {
+      return on ? '<span class="pill on">' + esc(onText) + "</span>" : '<span class="pill off">' + esc(offText) + "</span>";
+    }
+
+    $("playerSearchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("playerMsg");
+      const box = $("playerResults");
+      msg.classList.remove("ok"); msg.textContent = "";
+      const q = $("playerQuery").value.trim();
+      if (q.length < 2) { msg.textContent = "Enter at least 2 characters."; return; }
+      const { ok, j } = await gmFetch("/api/gm/player/lookup?q=" + encodeURIComponent(q));
+      if (!ok) { box.hidden = true; msg.textContent = (j && j.error) || "Search failed."; return; }
+      const accounts = j.accounts || [];
+      box.hidden = false;
+      if (!accounts.length) {
+        box.innerHTML = "<p class=\"hint\">No account or character matched.</p>";
+        return;
+      }
+      msg.classList.add("ok");
+      msg.textContent = accounts.length + " account" + (accounts.length === 1 ? "" : "s") + " found.";
+      box.innerHTML = accounts.map((a) => {
+        const chars = (a.characters || []).slice().sort((x, y) => (x.deleted - y.deleted) || (x.chaNum - y.chaNum));
+        const rows = chars.map((c) =>
+          "<tr" + (c.deleted ? ' style="opacity:0.55"' : "") + "><td class=\"num\">" + esc(c.chaNum) + "</td><td>" + esc(c.chaName) +
+          "</td><td class=\"num\">" + esc(c.level) + "</td><td>" + esc(schoolLabel(c.school)) + "</td><td class=\"num\">" + esc(c.classId) +
+          "</td><td class=\"num\">" + esc(c.reborn) + '</td><td class="num">' + nf.format(c.gold) + "</td><td>" +
+          (c.online ? '<span class="pill on">Online</span>' : '<span class="pill off">Offline</span>') +
+          "</td><td>" + (c.deleted ? '<span class="pill bad">Deleted</span>' : "—") + "</td></tr>"
+        ).join("") || '<tr><td colspan="9">No characters.</td></tr>';
+        return '<div class="acct-block"><h3 style="margin:0;font-size:1.15rem">' + esc(a.userId) +
+          ' <span class="pill">UserNum ' + esc(a.userNum) + "</span> " +
+          (a.loginState ? ynPill(1, "Logged in", "") : ynPill(0, "", "Logged out")) + " " +
+          (a.blocked ? '<span class="pill bad">Blocked</span>' : "") +
+          '</h3><div class="acct-meta">' +
+          "<span>Type <strong>" + esc(a.userType) + "</strong></span>" +
+          "<span>Chars live <strong>" + esc(a.charCountLive) + "</strong> / all <strong>" + esc(a.charCountAll) + "</strong></span>" +
+          "<span>EP <strong>" + nf.format(a.ep) + "</strong></span>" +
+          "<span>Locker gold <strong>" + nf.format(a.lockerGold) + "</strong></span>" +
+          "<span>Last IP <strong>" + esc(a.lastLoginIp || "—") + "</strong>" +
+          (a.lastLoginAt ? " <span>(" + esc(phTime(a.lastLoginAt + (String(a.lastLoginAt).endsWith("Z") ? "" : "Z"))) + ")</span>" : "") +
+          "</span></div>" +
+          (a.recentIps ? '<p class="hint" style="margin:0 0 0.75rem">Recent IPs: ' + esc(a.recentIps) + "</p>" : "") +
+          '<div class="scroll-x"><table class="data"><thead><tr><th class="num">ChaNum</th><th>Name</th><th class="num">Lv</th><th>School</th><th class="num">Class</th><th class="num">RB</th><th class="num">Gold</th><th>Status</th><th>Deleted</th></tr></thead><tbody>' +
+          rows + "</tbody></table></div></div>";
+      }).join("");
+    });
 
     $("epSearchForm").addEventListener("submit", async (e) => {
       e.preventDefault();

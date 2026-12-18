@@ -431,6 +431,10 @@ app.post("/api/gm/ep/add", (req, res) => {
   });
 });
 
+app.get("/api/gm/player/lookup", (req, res) =>
+  gmEp(req, res, "GET", "/api/gm/player/lookup?q=" + encodeURIComponent(String(req.query.q || "")))
+);
+
 app.get("/api/packages", async (req, res) => {
   const session = gmFromReq(req);
   if (!session) {
