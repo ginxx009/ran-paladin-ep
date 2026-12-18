@@ -170,7 +170,7 @@
 
       <section class="card">
         <h2>IP ban</h2>
-        <p class="hint">Blocks that IPv4 from connecting (Login / Session). Uses the same <code>IPFilter.cfg</code> list as the server console. Do not ban the game server IP. Player lookup shows last IP — use <em>Ban IP</em> there when you have a match.</p>
+        <p class="hint">Blocks that IPv4 from connecting (Login / Session). Writes <code>IPFilter.cfg</code> on the VPS. For <strong>immediate</strong> effect, also run the shown console command on ServerLogin/ServerSession (or restart those two). Do not ban the game server IP. Player lookup has a <em>Ban IP</em> button on last login IP.</p>
         <form id="ipBanForm">
           <div class="row2">
             <div><label for="ipBanIp">IPv4 address</label><input id="ipBanIp" type="text" maxlength="45" placeholder="1.2.3.4" required pattern="^(?:(?:25[0-5]|2[0-4]\d|[01]?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d?\d)$" /></div>
