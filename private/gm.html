@@ -144,16 +144,16 @@
 
       <section class="card">
         <h2>Android APK gate</h2>
-        <p class="hint">Temporary: set <strong>min build</strong> to the newest APK build number so older sideload APKs must update (hard quit). Published build/APK URL stay as shipped; this only raises the floor.</p>
+        <p class="hint">Only APKs at or above <strong>min build</strong> can play. Saving a min build &gt; 0 always uses <strong>hard</strong> (Update / Quit — no Later). Use <em>Require latest</em> to lock players to the published build. Login screen shows <code>Build N</code> so players can check.</p>
         <div class="acct-meta" id="apkMeta">Published build <strong id="apkBuild">—</strong> · min <strong id="apkMin">—</strong> · <span id="apkEnf" class="pill">—</span></div>
         <form id="apkForm">
           <div class="row2">
-            <div><label for="apkMinBuild">Minimum build (players below this cannot play)</label><input id="apkMinBuild" type="number" min="0" max="99999" step="1" required /></div>
+            <div><label for="apkMinBuild">Minimum build (below this = cannot play)</label><input id="apkMinBuild" type="number" min="0" max="99999" step="1" required /></div>
             <div>
-              <label for="apkEnforcement">Enforcement</label>
+              <label for="apkEnforcement">Enforcement (outdated but still ≥ min)</label>
               <select id="apkEnforcement">
-                <option value="soft">soft (Update / Later when outdated)</option>
-                <option value="hard">hard (Update / Quit always when outdated)</option>
+                <option value="soft">soft (Update / Later when outdated ≥ min)</option>
+                <option value="hard">hard (Update / Quit when outdated)</option>
               </select>
             </div>
           </div>
@@ -251,7 +251,9 @@
       });
       if (!ok) { $("apkMsg").textContent = (j && j.error) || "Save failed."; return; }
       paintApkGate(j);
-      $("apkMsg").textContent = "Saved. Old APKs below build " + j.minBuild + " will be blocked on next launch.";
+      $("apkMsg").textContent = j.minBuild > 0
+        ? "Saved. Only build " + j.minBuild + "+ can play (hard block on next launch)."
+        : "Saved. Min build cleared (0) — soft/hard enforcement applies only to outdated vs published build.";
     });
 
     let liveTimer = null;
