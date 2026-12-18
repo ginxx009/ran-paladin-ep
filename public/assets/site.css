@@ -129,6 +129,25 @@ h2 {
 }
 .section-sub { color: var(--muted); margin: 0 0 2.25rem; max-width: 38rem; }
 
+.info-list {
+  list-style: none; margin: 0; padding: 0;
+  border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+}
+.info-list li {
+  display: grid; grid-template-columns: minmax(7rem, 9rem) 1fr; gap: 0.75rem;
+  padding: 0.85rem 1rem 0.85rem 0; border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+.info-list .k {
+  font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--gold); font-weight: 600;
+}
+.info-list .v { color: #cfcabd; font-size: 0.95rem; }
+@media (max-width: 760px) {
+  .info-list { grid-template-columns: 1fr; }
+}
+
 .platforms { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
 @media (max-width: 760px) { .platforms { grid-template-columns: 1fr; } }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 1.75rem; }
