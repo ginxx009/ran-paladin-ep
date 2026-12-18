@@ -240,7 +240,8 @@ async function headInfo(url, name) {
   const info = { name, url, available: false, bytes: 0, modified: null };
   try {
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 5000);
+    // Contabo/Cloudflare HEAD for the multi-GB Setup can exceed 5s from Render.
+    const t = setTimeout(() => ctl.abort(), 20000);
     const r = await fetch(url, { method: "HEAD", signal: ctl.signal });
     clearTimeout(t);
     if (r.ok) {
