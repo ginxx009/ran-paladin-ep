@@ -435,6 +435,17 @@ app.get("/api/gm/player/lookup", (req, res) =>
   gmEp(req, res, "GET", "/api/gm/player/lookup?q=" + encodeURIComponent(String(req.query.q || "")))
 );
 
+app.get("/api/gm/player/list", (req, res) =>
+  gmEp(
+    req,
+    res,
+    "GET",
+    "/api/gm/player/list?page=" + encodeURIComponent(String(req.query.page || "1")) +
+      "&pageSize=" + encodeURIComponent(String(req.query.pageSize || "25")) +
+      "&q=" + encodeURIComponent(String(req.query.q || ""))
+  )
+);
+
 app.get("/api/packages", async (req, res) => {
   const session = gmFromReq(req);
   if (!session) {

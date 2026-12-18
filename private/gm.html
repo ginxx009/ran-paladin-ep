@@ -85,7 +85,7 @@
 
       <section class="card">
         <h2>Player lookup</h2>
-        <p class="hint">Search by character name or account ID. Shows accounts, characters, gold, E-Points and login IPs.</p>
+        <p class="hint">Search by character name or account ID for full detail, or browse all accounts below.</p>
         <form id="playerSearchForm">
           <label for="playerQuery">Character name or account ID</label>
           <div class="inline">
@@ -95,6 +95,27 @@
         </form>
         <p class="msg" id="playerMsg" aria-live="polite"></p>
         <div id="playerResults" hidden></div>
+
+        <h3 style="margin:1.75rem 0 0.25rem;font-size:1.15rem">All accounts</h3>
+        <p class="hint">Paginated list. Click a row to load full character / IP detail above.</p>
+        <div class="inline" style="align-items:flex-end;margin-bottom:0.75rem">
+          <div style="flex:1"><label for="playerListQ">Filter (optional)</label><input id="playerListQ" autocomplete="off" maxlength="33" placeholder="Account or character prefix" /></div>
+          <button type="button" class="btn ghost" id="playerListBtn">Refresh</button>
+        </div>
+        <div class="scroll-x">
+          <table class="data" id="playerList"><thead><tr>
+            <th>Account</th><th class="num">UserNum</th><th class="num">Type</th><th class="num">Chars</th>
+            <th class="num">EP</th><th>Status</th><th>Last IP</th><th>Last login (PH)</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+        <div class="inline" style="justify-content:space-between;align-items:center;margin-top:0.75rem;flex-wrap:wrap;gap:0.5rem">
+          <p class="hint" id="playerListMeta" style="margin:0">—</p>
+          <div class="inline" style="gap:0.5rem">
+            <button type="button" class="btn ghost" id="playerListPrev" disabled>Prev</button>
+            <button type="button" class="btn ghost" id="playerListNext" disabled>Next</button>
+          </div>
+        </div>
+        <p class="msg" id="playerListMsg"></p>
       </section>
 
       <section class="card">
@@ -156,6 +177,7 @@
       $("console").classList.remove("hidden");
       $("who").textContent = me.username;
       loadHistory();
+      loadPlayerList(1);
       loadLive();
       clearInterval(liveTimer);
       liveTimer = setInterval(loadLive, 20000);
@@ -240,13 +262,21 @@
       return on ? '<span class="pill on">' + esc(onText) + "</span>" : '<span class="pill off">' + esc(offText) + "</span>";
     }
 
-    $("playerSearchForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
+    let playerListPage = 1;
+    const PLAYER_LIST_SIZE = 25;
+
+    function isoPh(iso) {
+      if (!iso) return "—";
+      const s = String(iso);
+      return phTime(s + (s.endsWith("Z") ? "" : "Z"));
+    }
+
+    async function runPlayerLookup(q) {
       const msg = $("playerMsg");
       const box = $("playerResults");
       msg.classList.remove("ok"); msg.textContent = "";
-      const q = $("playerQuery").value.trim();
       if (q.length < 2) { msg.textContent = "Enter at least 2 characters."; return; }
+      $("playerQuery").value = q;
       const { ok, j } = await gmFetch("/api/gm/player/lookup?q=" + encodeURIComponent(q));
       if (!ok) { box.hidden = true; msg.textContent = (j && j.error) || "Search failed."; return; }
       const accounts = j.accounts || [];
@@ -276,12 +306,72 @@
           "<span>EP <strong>" + nf.format(a.ep) + "</strong></span>" +
           "<span>Locker gold <strong>" + nf.format(a.lockerGold) + "</strong></span>" +
           "<span>Last IP <strong>" + esc(a.lastLoginIp || "—") + "</strong>" +
-          (a.lastLoginAt ? " <span>(" + esc(phTime(a.lastLoginAt + (String(a.lastLoginAt).endsWith("Z") ? "" : "Z"))) + ")</span>" : "") +
+          (a.lastLoginAt ? " <span>(" + esc(isoPh(a.lastLoginAt)) + ")</span>" : "") +
           "</span></div>" +
           (a.recentIps ? '<p class="hint" style="margin:0 0 0.75rem">Recent IPs: ' + esc(a.recentIps) + "</p>" : "") +
           '<div class="scroll-x"><table class="data"><thead><tr><th class="num">ChaNum</th><th>Name</th><th class="num">Lv</th><th>School</th><th class="num">Class</th><th class="num">RB</th><th class="num">Gold</th><th>Status</th><th>Deleted</th></tr></thead><tbody>' +
           rows + "</tbody></table></div></div>";
       }).join("");
+      box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    $("playerSearchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await runPlayerLookup($("playerQuery").value.trim());
+    });
+
+    async function loadPlayerList(page) {
+      const msg = $("playerListMsg");
+      msg.textContent = "";
+      playerListPage = page < 1 ? 1 : page;
+      const q = $("playerListQ").value.trim();
+      const qs = "page=" + playerListPage + "&pageSize=" + PLAYER_LIST_SIZE +
+        (q ? "&q=" + encodeURIComponent(q) : "");
+      const { ok, j } = await gmFetch("/api/gm/player/list?" + qs);
+      const tb = document.querySelector("#playerList tbody");
+      if (!ok) {
+        tb.innerHTML = '<tr><td colspan="8">Could not load accounts.</td></tr>';
+        $("playerListMeta").textContent = "—";
+        $("playerListPrev").disabled = true;
+        $("playerListNext").disabled = true;
+        msg.textContent = (j && j.error) || "List failed.";
+        return;
+      }
+      const rows = j.rows || [];
+      const total = Number(j.total) || 0;
+      const pages = Number(j.pages) || 0;
+      const pageNum = Number(j.page) || playerListPage;
+      playerListPage = pageNum;
+      tb.innerHTML = rows.map((r) => {
+        const status = (r.blocked ? '<span class="pill bad">Blocked</span> ' : "") +
+          (r.loginState ? '<span class="pill on">Online</span>' : '<span class="pill off">Offline</span>');
+        const lastWhen = r.userLastLoginDate || r.lastLoginDate || r.lastLoginAt || "";
+        return '<tr class="pick" data-uid="' + esc(r.userId) + '"><td>' + esc(r.userId) +
+          '</td><td class="num">' + esc(r.userNum) + '</td><td class="num">' + esc(r.userType) +
+          '</td><td class="num">' + esc(r.charCountLive) + '</td><td class="num">' + nf.format(r.ep) +
+          "</td><td>" + status + "</td><td>" + esc(r.lastLoginIp || "—") +
+          "</td><td>" + esc(isoPh(lastWhen)) + "</td></tr>";
+      }).join("") || '<tr><td colspan="8">No accounts.</td></tr>';
+      const from = total === 0 ? 0 : ((pageNum - 1) * PLAYER_LIST_SIZE) + 1;
+      const to = Math.min(pageNum * PLAYER_LIST_SIZE, total);
+      $("playerListMeta").textContent = total
+        ? ("Showing " + from + "–" + to + " of " + nf.format(total) + " · page " + pageNum + " / " + pages)
+        : "No accounts";
+      $("playerListPrev").disabled = pageNum <= 1;
+      $("playerListNext").disabled = pages === 0 || pageNum >= pages;
+    }
+
+    $("playerListBtn").addEventListener("click", () => loadPlayerList(1));
+    $("playerListPrev").addEventListener("click", () => loadPlayerList(playerListPage - 1));
+    $("playerListNext").addEventListener("click", () => loadPlayerList(playerListPage + 1));
+    $("playerListQ").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); loadPlayerList(1); }
+    });
+    document.querySelector("#playerList tbody").addEventListener("click", (ev) => {
+      const tr = ev.target.closest("tr.pick");
+      if (!tr) return;
+      const uid = tr.getAttribute("data-uid");
+      if (uid) runPlayerLookup(uid);
     });
 
     $("epSearchForm").addEventListener("submit", async (e) => {
